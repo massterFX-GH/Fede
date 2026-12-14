@@ -153,7 +153,7 @@ namespace Sotano6.Escape
 
                 // Una lámpara por cuarto, en la celda más centrada; algunas noches hay cuartos a oscuras.
                 if (cells.Count == 0) continue;
-                bool lit = room.Type == RoomType.Hall || room.Type == RoomType.Garden || rng.NextDouble() < 0.65;
+                bool lit = room.Type == RoomType.Hall || room.Type == RoomType.Garden || room.Type == RoomType.Shed || rng.NextDouble() < 0.65;
                 if (!lit) continue;
                 var mid = Vector2.zero;
                 foreach (var c in cells) mid += (Vector2)c;

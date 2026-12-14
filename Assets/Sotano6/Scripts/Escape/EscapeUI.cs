@@ -1,6 +1,7 @@
 using Sotano6.AI;
 using Sotano6.Core;
 using Sotano6.Generation;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace Sotano6.Escape
@@ -10,7 +11,8 @@ namespace Sotano6.Escape
     /// oportunidades, lo que llevas) y el final de la noche. También avisa al GameManager cada cuadro.
     /// Se dibuja encima de la interfaz principal.
     /// </summary>
-    public class EscapeUI : MonoBehaviour
+    [AutoStaticsCleanup]
+    public partial class EscapeUI : MonoBehaviour
     {
         static EscapeUI _instance;
 

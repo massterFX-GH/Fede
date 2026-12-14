@@ -31,7 +31,8 @@ namespace Sotano6.Escape
                 s.displayName = "Patio de la casa de Fede";
                 s.lamp = new Color(0.6f, 0.7f, 1f);
                 s.fog = new Color(0.02f, 0.025f, 0.04f);
-                s.fogDensity = 0.05f;
+                s.fogDensity = 0.04f;
+                s.ambient = new Color(0.07f, 0.08f, 0.11f); // luz de luna
             }
             else
             {
