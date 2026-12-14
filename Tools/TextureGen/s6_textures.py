@@ -269,8 +269,8 @@ def hotel_wallpaper(n, s=111):
     petal = np.abs(np.sin(np.arctan2(fv, fu) * 3)) * 0.18 + 0.18
     motif = 1 - smooth(petal - 0.02, petal, shape)
     ring = np.exp(-((shape - 0.38) * 25) ** 2)
-    a = col((0.32, 0.03, 0.05), n)
-    a = mix(a, col((0.55, 0.35, 0.12), n), np.clip(motif * 0.75 + ring * 0.5, 0, 1))
+    a = col((0.45, 0.06, 0.08), n)
+    a = mix(a, col((0.7, 0.48, 0.2), n), np.clip(motif * 0.75 + ring * 0.5, 0, 1))
     a *= (0.8 + 0.25 * fbm(s, n, 1.8, lo=2))[..., None]
     fade = smooth(0.55, 0.9, fbm(s + 1, n, 2.4, lo=1))
     a = mix(a, col((0.38, 0.22, 0.2), n), fade * 0.5)
