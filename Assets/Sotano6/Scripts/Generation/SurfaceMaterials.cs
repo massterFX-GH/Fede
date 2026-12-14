@@ -21,10 +21,11 @@ namespace Sotano6.Generation
         struct Set
         {
             public string wall, floor, ceiling;
-            public float wallSmooth, floorSmooth;
-            public Set(string w, string f, string c, float ws = 0.15f, float fs = 0.25f)
+            public float wallSmooth, floorSmooth, gain;
+            /// <param name="g">Multiplica el color de la textura: los escenarios de colores oscuros (rojo del hotel) lo necesitan para leerse.</param>
+            public Set(string w, string f, string c, float ws = 0.15f, float fs = 0.25f, float g = 1f)
             {
-                wall = w; floor = f; ceiling = c; wallSmooth = ws; floorSmooth = fs;
+                wall = w; floor = f; ceiling = c; wallSmooth = ws; floorSmooth = fs; gain = g;
             }
         }
 
@@ -35,10 +36,10 @@ namespace Sotano6.Generation
             { "tuneles", new Set("brick", "mud_floor", "concrete_wall", 0.2f, 0.45f) },
             { "hospital", new Set("hospital_tiles", "checker_floor", "ceiling_tiles", 0.55f, 0.5f) },
             { "edificio", new Set("plaster_cracked", "concrete_floor", "ceiling_tiles", 0.08f, 0.25f) },
-            { "hotel", new Set("hotel_wallpaper", "hotel_carpet", "plaster_ceiling", 0.12f, 0.05f) },
+            { "hotel", new Set("hotel_wallpaper", "hotel_carpet", "plaster_ceiling", 0.12f, 0.05f, 1.9f) },
             { "alfa", new Set("metal_panels", "concrete_floor", "metal_panels", 0.45f, 0.35f) },
-            { "templo", new Set("tent_stripes", "wood_floor", "tent_stripes", 0.05f, 0.35f) },
-            { "show", new Set("acoustic_panels", "stage_floor", "acoustic_panels", 0.05f, 0.8f) },
+            { "templo", new Set("tent_stripes", "wood_floor", "tent_stripes", 0.05f, 0.35f, 1.4f) },
+            { "show", new Set("acoustic_panels", "stage_floor", "acoustic_panels", 0.05f, 0.8f, 1.3f) },
         };
 
         static readonly Dictionary<string, Material> Cache = new Dictionary<string, Material>();
@@ -91,7 +92,11 @@ namespace Sotano6.Generation
             }
             else
             {
-                m = new Material(Lit) { name = "S6_" + key, color = Color.white };
+                float gain = set.gain <= 0f ? 1f : set.gain;
+                m = new Material(Lit) { name = "S6_" + key };
+                var tint = new Color(gain, gain, gain, 1f);
+                m.color = tint;
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", tint);
                 var scale = meters / TextureMeters;
                 SetTex(m, "_BaseMap", albedo, scale);
                 SetTex(m, "_MainTex", albedo, scale);
