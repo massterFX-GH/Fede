@@ -80,4 +80,64 @@ namespace Sotano6.EditorTools
             }
         }
     }
+
+    /// <summary>Compila un APK de prueba para Android (Builds/Android/Sotano6.apk).</summary>
+    public static class Sotano6AndroidBuild
+    {
+        const string GameScene = "Assets/Sotano6/Scenes/Sotano6.unity";
+
+        [MenuItem("Sótano 6/Compilar para Android (APK de prueba)", priority = 40)]
+        public static void BuildApk() => Build(runOnDevice: false);
+
+        [MenuItem("Sótano 6/Compilar y abrir en el teléfono Android conectado", priority = 41)]
+        public static void BuildAndRun() => Build(runOnDevice: true);
+
+        public static bool Build(bool runOnDevice)
+        {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))
+            {
+                Debug.LogError("[Sotano6] Falta el módulo Android Build Support: instálalo desde Unity Hub.");
+                return false;
+            }
+            Sotano6ShaderIncluder.Ensure();
+
+            string scene = System.IO.File.Exists(GameScene) ? GameScene : null;
+            if (scene == null)
+            {
+                foreach (var s in EditorBuildSettings.scenes)
+                    if (s.enabled) { scene = s.path; break; }
+            }
+            if (scene == null) scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().path;
+            if (string.IsNullOrEmpty(scene))
+            {
+                Debug.LogError("[Sotano6] Guarda la escena antes de compilar (menú Sótano 6 → Crear o abrir la escena de juego).");
+                return false;
+            }
+
+            if (PlayerSettings.GetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android).StartsWith("com.DefaultCompany"))
+                PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "com.massterfx.sotano6");
+            PlayerSettings.productName = "Sótano 6";
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+            PlayerSettings.allowedAutorotateToPortrait = false;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+
+            System.IO.Directory.CreateDirectory("Builds/Android");
+            var options = new BuildPlayerOptions
+            {
+                scenes = new[] { scene },
+                locationPathName = "Builds/Android/Sotano6.apk",
+                target = BuildTarget.Android,
+                options = BuildOptions.Development | (runOnDevice ? BuildOptions.AutoRunPlayer : BuildOptions.None),
+            };
+            EditorUserBuildSettings.buildAppBundle = false;
+            var report = BuildPipeline.BuildPlayer(options);
+            bool ok = report.summary.result == BuildResult.Succeeded;
+            Debug.Log(ok
+                ? $"[Sotano6] APK listo: {System.IO.Path.GetFullPath(options.locationPathName)} ({report.summary.totalSize / (1024 * 1024)} MB)"
+                : $"[Sotano6] La compilación para Android falló: {report.summary.result} ({report.summary.totalErrors} errores)");
+            return ok;
+        }
+    }
 }

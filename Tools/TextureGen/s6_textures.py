@@ -324,7 +324,7 @@ def tent_stripes(n, s=141):
 
 
 def stage_floor(n, s=151):
-    a = col((0.035, 0.035, 0.04), n) * (0.8 + 0.4 * fbm(s, n, 1.6, lo=4))[..., None]
+    a = col((0.09, 0.09, 0.1), n) * (0.8 + 0.4 * fbm(s, n, 1.6, lo=4))[..., None]
     scuff = smooth(0.75, 0.95, fbm(s + 1, n, 1.0, lo=20, aniso=(1, 0.15)))
     a = mix(a, col((0.18, 0.18, 0.18), n), scuff * 0.5)
     x, y = coords(n)
@@ -338,7 +338,7 @@ def stage_floor(n, s=151):
 def acoustic_panels(n, s=161):
     lines, cid, fx, fy = grid_lines(n, 2, 3, 10)
     r = cell_random(cid, s)
-    a = col((0.05, 0.06, 0.11), n) * (0.8 + 0.3 * r)[..., None]
+    a = col((0.13, 0.14, 0.24), n) * (0.8 + 0.3 * r)[..., None]
     fabric = fbm(s, n, 0.5, lo=150)
     a *= (0.8 + 0.3 * fabric)[..., None]
     tear = smooth(0.8, 0.83, fbm(s + 1, n, 2.2, lo=2))

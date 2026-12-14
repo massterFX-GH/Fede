@@ -38,6 +38,23 @@ namespace Sotano6.Generation
         const float MaxTextWidth = 3.2f;
         static Font _font;
         static Mesh _cone;
+        static Material _textMat;
+
+        /// <summary>
+        /// El material de texto por defecto se dibuja por encima de todo (se veían pintadas del revés a través
+        /// de las paredes). Esta copia respeta la profundidad, así que las paredes las tapan.
+        /// </summary>
+        static Material TextMaterial
+        {
+            get
+            {
+                if (_textMat != null) return _textMat;
+                _textMat = new Material(LegacyFont.material) { name = "S6_WallText" };
+                _textMat.SetFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.LessEqual);
+                return _textMat;
+            }
+        }
+
         static Font LegacyFont => _font != null ? _font : (_font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"));
 
         public static BuiltFloor Build(FloorLayout layout, ScenarioDefinition scenario)
@@ -174,6 +191,7 @@ namespace Sotano6.Generation
             if (_cone == null) _cone = SurfaceMaterials.LightCone(0.45f, 1.7f, WallHeight - 0.3f);
             foreach (var c in l.Lights)
             {
+                bool inArena = l.Arena.width > 0 && l.Arena.Contains(c);
                 var go = new GameObject("Lampara");
                 go.transform.SetParent(root, false);
                 go.transform.position = CellCenter(c) + Vector3.up * (WallHeight - 0.25f);
@@ -184,14 +202,18 @@ namespace Sotano6.Generation
                 light.intensity = 3.6f;
                 light.shadows = LightShadows.None;
                 var panel = Placeholder.Box("Panel", go.transform, new Vector3(0f, 0.2f, 0f), new Vector3(1.2f, 0.04f, 0.5f), panelMat, collider: false);
-                var cone = new GameObject("Cono de luz");
-                cone.transform.SetParent(go.transform, false);
-                cone.transform.localPosition = new Vector3(0f, 0.15f, 0f);
-                cone.AddComponent<MeshFilter>().sharedMesh = _cone;
-                var coneRenderer = cone.AddComponent<MeshRenderer>();
-                coneRenderer.sharedMaterial = coneMat;
-                coneRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                coneRenderer.receiveShadows = false;
+                var cone = inArena ? null : new GameObject("Cono de luz");
+                MeshRenderer coneRenderer = null;
+                if (cone != null)
+                {
+                    cone.transform.SetParent(go.transform, false);
+                    cone.transform.localPosition = new Vector3(0f, 0.15f, 0f);
+                    cone.AddComponent<MeshFilter>().sharedMesh = _cone;
+                    coneRenderer = cone.AddComponent<MeshRenderer>();
+                    coneRenderer.sharedMaterial = coneMat;
+                    coneRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    coneRenderer.receiveShadows = false;
+                }
                 var flicker = go.AddComponent<FlickerLight>();
                 flicker.panel = panel.GetComponent<Renderer>();
                 flicker.cone = coneRenderer;
@@ -237,7 +259,7 @@ namespace Sotano6.Generation
             tm.alignment = TextAlignment.Center;
             tm.color = color;
             var mr = go.GetComponent<MeshRenderer>();
-            mr.sharedMaterial = LegacyFont.material;
+            mr.sharedMaterial = TextMaterial;
             // Que nunca sobresalga de la pared (si no, se ve del revés desde el pasillo de al lado).
             var right = rot * Vector3.right;
             float width = Mathf.Abs(mr.bounds.size.x * right.x) + Mathf.Abs(mr.bounds.size.z * right.z);
@@ -332,6 +354,14 @@ namespace Sotano6.Generation
                     var dir = Quaternion.Euler(0f, a, 0f) * Vector3.forward;
                     var pos = center + dir * (side * 0.45f);
                     PropFactory.Create(PropKind.LightTower, arena, pos, Quaternion.LookRotation(-dir));
+                    // Cada torre alumbra el escenario con su color (rojo y azul, como el juego de las pelotas).
+                    var tl = new GameObject("Luz de torre").AddComponent<Light>();
+                    tl.transform.SetParent(arena, false);
+                    tl.transform.position = pos + Vector3.up * (WallHeight - 0.4f) - dir * 0.5f;
+                    tl.type = LightType.Point;
+                    tl.range = side * 0.75f;
+                    tl.intensity = 3f;
+                    tl.color = i % 2 == 0 ? new Color(1f, 0.25f, 0.25f) : new Color(0.3f, 0.45f, 1f);
                 }
                 var spot = new GameObject("Foco del escenario").AddComponent<Light>();
                 spot.transform.SetParent(arena, false);

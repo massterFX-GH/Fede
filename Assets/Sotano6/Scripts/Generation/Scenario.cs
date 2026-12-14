@@ -174,7 +174,7 @@ namespace Sotano6.Generation
             Add(Make("templo", "Templo de los payasos", LayoutStyle.Arena, ObjectiveType.Candles, TrapKinds.Balloons,
                 new Color(0.55f, 0.1f, 0.12f), new Color(0.25f, 0.18f, 0.12f), new Color(0.6f, 0.52f, 0.3f),
                 new Color(1f, 0.55f, 0.25f), new Color(0.04f, 0.015f, 0.01f), 0.05f,
-                new[] { PropKind.CircusBanner, PropKind.Bleachers, PropKind.Candle, PropKind.Balloons, PropKind.Crown },
+                new[] { PropKind.CircusBanner, PropKind.Bleachers, PropKind.Candle, PropKind.Balloons, PropKind.Altar },
                 new[] { "LLEGARON A LA FIESTA" }, new[] { "Duffy", "Dindon" }, 0.5f));
 
             Add(Make("show", "El mundo de Fede · después del show", LayoutStyle.Arena, ObjectiveType.Balls, TrapKinds.Cameras | TrapKinds.Balloons,
