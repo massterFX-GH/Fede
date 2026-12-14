@@ -318,7 +318,8 @@ namespace Sotano6.Generation
 
         static void PlaceLights(FloorLayout l, System.Random rng)
         {
-            const int maxLights = 14;
+            // Una lámpara cada ~6 celdas (mínimo 14, máximo 26): pisos grandes no se quedan a oscuras.
+            int maxLights = Mathf.Clamp(l.Width * l.Height / 6, 14, 26);
             var cells = new List<Vector2Int>();
             for (int x = 0; x < l.Width; x++)
                 for (int y = 0; y < l.Height; y++)

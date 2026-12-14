@@ -35,6 +35,7 @@ namespace Sotano6.Generation
         public static Vector2Int WorldToCell(Vector3 p) =>
             new Vector2Int(Mathf.FloorToInt(p.x / CellSize), Mathf.FloorToInt(p.z / CellSize));
 
+        const float MaxTextWidth = 3.2f;
         static Font _font;
         static Mesh _cone;
         static Font LegacyFont => _font != null ? _font : (_font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"));
@@ -88,7 +89,8 @@ namespace Sotano6.Generation
             // de las lámparas, y niebla teñida (no negra) para que el fondo de los pasillos se lea como "bruma".
             var lamp = s.kit != null ? s.kit.lampColor : s.lamp;
             var ambient = s.kit != null ? s.kit.ambient : s.ambient;
-            RenderSettings.ambientLight = Max(ambient, lamp * AmbientFromLamp);
+            float boost = s.layout == LayoutStyle.Arena ? 1.4f : 1f; // salas grandes: más luz de relleno
+            RenderSettings.ambientLight = Max(ambient, lamp * AmbientFromLamp * boost);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             var fog = s.kit != null ? s.kit.fog : s.fog;
@@ -236,6 +238,17 @@ namespace Sotano6.Generation
             tm.color = color;
             var mr = go.GetComponent<MeshRenderer>();
             mr.sharedMaterial = LegacyFont.material;
+            // Que nunca sobresalga de la pared (si no, se ve del revés desde el pasillo de al lado).
+            var right = rot * Vector3.right;
+            float width = Mathf.Abs(mr.bounds.size.x * right.x) + Mathf.Abs(mr.bounds.size.z * right.z);
+            if (width < 0.01f)
+            {
+                // Si la malla del texto aún no tiene tamaño, se estima por el número de letras.
+                int longest = 0;
+                foreach (var line in text.Split('\n')) longest = Mathf.Max(longest, line.Length);
+                width = longest * 0.6f * tm.fontSize * tm.characterSize * 0.1f;
+            }
+            if (width > MaxTextWidth) tm.characterSize *= MaxTextWidth / width;
             return tm;
         }
 
