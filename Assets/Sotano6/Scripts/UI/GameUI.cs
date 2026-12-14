@@ -205,6 +205,7 @@ namespace Sotano6.UI
             GUI.Label(new Rect(0, h * 0.18f + 110, w, 40), "¿Hasta dónde puedes bajar?", _small);
             GUI.Label(new Rect(0, h * 0.42f, w, 40), $"Récord: piso -{gm.BestDepth}", _center);
             if (GUI.Button(new Rect(w / 2 - 140, h * 0.55f, 280, 80), "JUGAR", _button)) gm.StartRun();
+            if (GUI.Button(new Rect(w / 2 - 170, h * 0.55f + 95, 340, 64), "ESCAPA DE LA CASA", _button)) Sotano6.Escape.EscapeUI.OpenSelect();
 
             bool touch = GameInput.Instance != null && GameInput.Instance.TouchMode;
             string help = touch
@@ -236,13 +237,17 @@ namespace Sotano6.UI
                 GUI.Label(new Rect(w - 126, 18, 120, 36), "REC", _label);
             }
 
-            bool prologue = gm.IsPrologue;
-            GUI.Label(new Rect(24, 18, 600, 36), prologue ? "CASA DE FEDE" : $"PISO -{gm.Depth} · {(gm.Scenario != null ? gm.Scenario.displayName : "")}", _label);
-            string objective = prologue ? gm.ObjectiveLabel : $"{gm.ObjectiveLabel} {gm.ObjectiveDone}/{gm.ObjectiveRequired}";
-            if (gm.CarriedBalls > 0) objective += $"   (llevas {gm.CarriedBalls})";
-            GUI.Label(new Rect(24, 52, 700, 36), objective, _label);
-            if (gm.Floor != null && gm.Floor.Elevator != null && gm.Floor.Elevator.Powered && !string.IsNullOrEmpty(gm.Floor.Elevator.Code) && !gm.Floor.Elevator.CodeAccepted)
-                GUI.Label(new Rect(24, 86, 700, 30), "El ascensor pide un código: graba (R) para ver las cifras ocultas", new GUIStyle(_small) { alignment = TextAnchor.MiddleLeft });
+            // En el modo escape, la zona y el cuarto los dibuja EscapeUI.
+            if (!gm.EscapeActive)
+            {
+                bool prologue = gm.IsPrologue;
+                GUI.Label(new Rect(24, 18, 600, 36), prologue ? "CASA DE FEDE" : $"PISO -{gm.Depth} · {(gm.Scenario != null ? gm.Scenario.displayName : "")}", _label);
+                string objective = prologue ? gm.ObjectiveLabel : $"{gm.ObjectiveLabel} {gm.ObjectiveDone}/{gm.ObjectiveRequired}";
+                if (gm.CarriedBalls > 0) objective += $"   (llevas {gm.CarriedBalls})";
+                GUI.Label(new Rect(24, 52, 700, 36), objective, _label);
+                if (gm.Floor != null && gm.Floor.Elevator != null && gm.Floor.Elevator.Powered && !string.IsNullOrEmpty(gm.Floor.Elevator.Code) && !gm.Floor.Elevator.CodeAccepted)
+                    GUI.Label(new Rect(24, 86, 700, 30), "El ascensor pide un código: graba (R) para ver las cifras ocultas", new GUIStyle(_small) { alignment = TextAnchor.MiddleLeft });
+            }
 
             if (gm.Power != null && gm.Power.Enabled)
             {
@@ -326,6 +331,9 @@ namespace Sotano6.UI
                 GUI.Label(new Rect(0, h * 0.4f, w, 80), $"¡{_jumpscareName.ToUpper()} TE ATRAPÓ!", _big);
                 return;
             }
+
+            // El modo escape tiene su propia pantalla (EscapeUI).
+            if (gm.EscapeActive) return;
 
             Fill(new Rect(0, 0, w, h), new Color(0, 0, 0, 0.85f));
             GUI.Label(new Rect(0, h * 0.2f, w, 80), $"{gm.CaughtBy} te atrapó", _big);

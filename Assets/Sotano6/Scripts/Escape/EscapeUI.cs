@@ -1,0 +1,268 @@
+using Sotano6.AI;
+using Sotano6.Core;
+using Sotano6.Generation;
+using UnityEngine;
+
+namespace Sotano6.Escape
+{
+    /// <summary>
+    /// Pantallas del modo escape: elegir integrante, datos en pantalla durante la noche (zona, cuarto,
+    /// oportunidades, lo que llevas) y el final de la noche. También avisa al GameManager cada cuadro.
+    /// Se dibuja encima de la interfaz principal.
+    /// </summary>
+    public class EscapeUI : MonoBehaviour
+    {
+        static EscapeUI _instance;
+
+        bool _selecting;
+        int _selected;
+        GUIStyle _title, _big, _label, _small, _wrap, _button, _cardName;
+        float _scale = -1f;
+
+        const float RefHeight = 720f;
+
+        /// <summary>Abre la pantalla para elegir integrante (botón del menú principal).</summary>
+        public static void OpenSelect()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null) return;
+            var ui = Ensure(gm);
+            ui._selecting = true;
+            gm.SetCursorLocked(false);
+        }
+
+        public static EscapeUI Ensure(GameManager gm)
+        {
+            if (_instance != null) return _instance;
+            _instance = gm.GetComponent<EscapeUI>();
+            if (_instance == null) _instance = gm.gameObject.AddComponent<EscapeUI>();
+            return _instance;
+        }
+
+        void Awake() => _instance = this;
+
+        void OnDestroy()
+        {
+            if (_instance == this) _instance = null;
+        }
+
+        void OnEnable() => NoiseSystem.OnNoise += HandleNoise;
+        void OnDisable() => NoiseSystem.OnNoise -= HandleNoise;
+
+        void HandleNoise(Vector3 pos, float radius, object source)
+        {
+            var gm = GameManager.Instance;
+            if (gm != null) gm.EscapeHeardNoise(radius);
+        }
+
+        void Update()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null) return;
+            gm.EscapeTick();
+            // Fuera del modo escape el jugador vuelve a sus valores normales.
+            if (Characters.Applied && !gm.EscapeActive) Characters.Restore(gm.Player);
+            // Si se volvió a jugar el modo normal, se cierra la selección.
+            if (_selecting && gm.State == GameManager.GameState.Playing) _selecting = false;
+        }
+
+        // ---------- Dibujo ----------
+
+        void BuildStyles()
+        {
+            _title = new GUIStyle(GUI.skin.label) { fontSize = 54, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _title.normal.textColor = new Color(1f, 0.85f, 0.2f);
+            _big = new GUIStyle(GUI.skin.label) { fontSize = 40, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _big.normal.textColor = Color.white;
+            _label = new GUIStyle(GUI.skin.label) { fontSize = 24, fontStyle = FontStyle.Bold };
+            _label.normal.textColor = Color.white;
+            _small = new GUIStyle(GUI.skin.label) { fontSize = 17 };
+            _small.normal.textColor = new Color(1f, 1f, 1f, 0.8f);
+            _wrap = new GUIStyle(_small) { wordWrap = true, fontSize = 15 };
+            _cardName = new GUIStyle(_label) { fontSize = 26 };
+            _button = new GUIStyle(GUI.skin.button) { fontSize = 26, fontStyle = FontStyle.Bold };
+        }
+
+        static void Fill(Rect r, Color c)
+        {
+            var old = GUI.color;
+            GUI.color = c;
+            GUI.DrawTexture(r, Texture2D.whiteTexture);
+            GUI.color = old;
+        }
+
+        void OnGUI()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null) return;
+            GUI.depth = -10;
+            if (_title == null) BuildStyles();
+            float s = Screen.height / RefHeight;
+            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(s, s, 1f));
+            float w = Screen.width / s, h = RefHeight;
+
+            bool overlay = false;
+            if (_selecting && gm.State != GameManager.GameState.Playing && gm.State != GameManager.GameState.Transition)
+            {
+                DrawSelect(gm, w, h);
+                overlay = true;
+            }
+            else if (gm.EscapeActive)
+            {
+                var run = gm.Escape;
+                if (gm.State == GameManager.GameState.Playing || gm.State == GameManager.GameState.Transition) DrawHud(gm, run, w, h);
+                else if (gm.State == GameManager.GameState.GameOver) overlay = DrawCaughtOrEnd(gm, run, w, h);
+            }
+
+            // Lo que hay debajo (el menú principal) no recibe clics mientras se ve esta pantalla.
+            var e = Event.current;
+            if (overlay && (e.type == EventType.MouseDown || e.type == EventType.MouseUp || e.type == EventType.MouseDrag)) e.Use();
+            GUI.matrix = Matrix4x4.identity;
+        }
+
+        void DrawSelect(GameManager gm, float w, float h)
+        {
+            Fill(new Rect(0, 0, w, h), new Color(0.02f, 0.01f, 0.02f, 0.94f));
+            GUI.Label(new Rect(0, 20, w, 70), "ESCAPA DE LA CASA DE FEDE", _title);
+            GUI.Label(new Rect(0, 86, w, 30), "Elige quién despierta en la casa. Encuentra la llave y sal antes de que el payaso te atrape 3 veces.", new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter });
+
+            var all = Characters.All;
+            float cw = Mathf.Min(360f, (w - 80f) / 3f), ch = 230f;
+            float x0 = (w - cw * 3 - 40f) / 2f, y0 = 130f;
+            for (int i = 0; i < all.Length; i++)
+            {
+                var rect = new Rect(x0 + (i % 3) * (cw + 20f), y0 + (i / 3) * (ch + 16f), cw, ch);
+                DrawCard(all[i], rect, i == _selected);
+                if (GUI.Button(rect, GUIContent.none, GUIStyle.none)) _selected = i;
+            }
+
+            var chosen = all[_selected];
+            bool unlocked = Characters.Unlocked(chosen);
+            GUI.enabled = unlocked;
+            if (GUI.Button(new Rect(w / 2 - 230, h - 104, 300, 70), unlocked ? $"EMPEZAR CON {chosen.Name.ToUpper()}" : "BLOQUEADO", _button))
+            {
+                _selecting = false;
+                gm.StartEscape(chosen);
+            }
+            GUI.enabled = true;
+            if (GUI.Button(new Rect(w / 2 + 90, h - 104, 140, 70), "Volver", _button))
+            {
+                _selecting = false;
+                if (gm.State == GameManager.GameState.GameOver) gm.BackToMenu();
+            }
+            GUI.Label(new Rect(24, h - 30, w, 24), $"Escapes: {Characters.Escapes}", _small);
+        }
+
+        void DrawCard(CharacterDef c, Rect r, bool selected)
+        {
+            bool unlocked = Characters.Unlocked(c);
+            Fill(r, selected ? new Color(0.35f, 0.08f, 0.08f, 0.95f) : new Color(0.1f, 0.08f, 0.1f, 0.95f));
+            if (selected)
+            {
+                Fill(new Rect(r.x, r.y, r.width, 3), new Color(1f, 0.8f, 0.2f));
+                Fill(new Rect(r.x, r.yMax - 3, r.width, 3), new Color(1f, 0.8f, 0.2f));
+            }
+            GUI.Label(new Rect(r.x + 14, r.y + 8, r.width - 28, 34), c.Name, _cardName);
+
+            string[] names = { "Velocidad", "Sigilo", "Aguante", "Batería", "Fuerza" };
+            int[] values = { c.Speed, c.Stealth, c.Stamina, c.Battery, c.Strength };
+            for (int i = 0; i < 5; i++)
+            {
+                float y = r.y + 46 + i * 22;
+                GUI.Label(new Rect(r.x + 14, y - 2, 110, 22), names[i], _small);
+                for (int k = 0; k < 5; k++)
+                    Fill(new Rect(r.x + 124 + k * 26, y + 4, 22, 12), k < values[i] ? new Color(1f, 0.75f, 0.2f) : new Color(1f, 1f, 1f, 0.12f));
+            }
+            GUI.Label(new Rect(r.x + 14, r.y + 160, r.width - 28, 22), c.PerkName, new GUIStyle(_small) { fontStyle = FontStyle.Bold });
+            GUI.Label(new Rect(r.x + 14, r.y + 180, r.width - 28, 48), c.PerkText, _wrap);
+
+            if (!unlocked)
+            {
+                Fill(r, new Color(0f, 0f, 0f, 0.6f));
+                string need = c.UnlockEscapes == 1 ? "Escapa 1 vez para desbloquear" : $"Escapa {c.UnlockEscapes} veces para desbloquear";
+                GUI.Label(new Rect(r.x, r.y + r.height / 2 - 20, r.width, 40), need, new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold });
+            }
+        }
+
+        void DrawHud(GameManager gm, EscapeRun run, float w, float h)
+        {
+            var area = gm.EscapeArea;
+            bool knows = run.Character.Perk == Perk.KnowsHouse;
+            string where = area == null ? "" : knows ? $"{area.Name} · {gm.EscapeRoomName}" : area.Name;
+            GUI.Label(new Rect(24, 18, 700, 34), where.ToUpper(), _label);
+            GUI.Label(new Rect(24, 50, 700, 28), $"{run.Character.Name} · Noche {run.Night}", _small);
+
+            // Oportunidades.
+            float lx = w - 230, ly = 78;
+            GUI.Label(new Rect(lx, ly - 4, 140, 28), "Oportunidades", _small);
+            for (int i = 0; i < EscapeRun.StartLives; i++)
+                Fill(new Rect(lx + 128 + i * 26, ly + 4, 20, 14), i < run.Lives ? new Color(0.9f, 0.15f, 0.15f) : new Color(1f, 1f, 1f, 0.15f));
+
+            // Lo que llevas.
+            string held = "";
+            foreach (var it in run.Items)
+                if (it.Held && !it.Used) held += (held.Length > 0 ? " · " : "") + it.Name;
+            string slots = run.Character.Slots > 1 ? $" ({run.HeldCount}/{run.Character.Slots})" : "";
+            GUI.Label(new Rect(w - 520, h - 92, 500, 28), held.Length > 0 ? $"Llevas{slots}: {held}" : $"Manos vacías{slots}", new GUIStyle(_small) { alignment = TextAnchor.MiddleRight });
+
+            // Fede recuerda dónde soltó las cosas.
+            if (knows)
+            {
+                float y = 80;
+                foreach (var it in run.Items)
+                {
+                    if (it.Held || it.Used || !it.Dropped) continue;
+                    var a = HouseArea.Get(it.Area);
+                    var room = a != null ? a.RoomAt(FloorBuilder.WorldToCell(it.Position)) : null;
+                    GUI.Label(new Rect(24, y, 700, 24), $"{it.Name}: quedó en {(room != null ? room.Name : it.Area)}", _small);
+                    y += 22;
+                }
+            }
+
+            // Arenovitz siente al payaso cerca.
+            if (run.Character.Perk == Perk.Intuition && gm.EscapeClownDistance < 15f)
+            {
+                float a = 0.5f + 0.4f * Mathf.Sin(Time.time * 6f);
+                var st = new GUIStyle(_label) { alignment = TextAnchor.MiddleCenter };
+                st.normal.textColor = new Color(1f, 0.3f, 0.3f, a);
+                GUI.Label(new Rect(0, h * 0.24f, w, 34), "Lo sientes cerca…", st);
+            }
+        }
+
+        bool DrawCaughtOrEnd(GameManager gm, EscapeRun run, float w, float h)
+        {
+            if (!run.Finished)
+            {
+                // Entre el susto y despertar en otro cuarto.
+                Fill(new Rect(0, 0, w, h), new Color(0f, 0f, 0f, 0.55f));
+                GUI.Label(new Rect(0, h * 0.62f, w, 50), $"{gm.CaughtBy} te atrapó", _big);
+                string left = run.Lives == 1 ? "Te queda 1 oportunidad" : run.Lives <= 0 ? "No te quedan oportunidades" : $"Te quedan {run.Lives} oportunidades";
+                GUI.Label(new Rect(0, h * 0.62f + 52, w, 34), left, new GUIStyle(_label) { alignment = TextAnchor.MiddleCenter });
+                return false;
+            }
+
+            Fill(new Rect(0, 0, w, h), new Color(0f, 0f, 0f, 0.9f));
+            float minutes = (run.EndTime - run.StartTime) / 60f;
+            if (run.Won)
+            {
+                GUI.Label(new Rect(0, h * 0.18f, w, 80), "¡ESCAPASTE!", _title);
+                GUI.Label(new Rect(0, h * 0.18f + 80, w, 34), $"{run.Character.Name} salió de la casa de Fede en {minutes:0.0} minutos", new GUIStyle(_label) { alignment = TextAnchor.MiddleCenter });
+                foreach (var c in Characters.All)
+                    if (c.UnlockEscapes > 0 && c.UnlockEscapes == Characters.Escapes)
+                        GUI.Label(new Rect(0, h * 0.18f + 120, w, 34), $"¡Desbloqueaste a {c.Name}!", new GUIStyle(_label) { alignment = TextAnchor.MiddleCenter });
+            }
+            else
+            {
+                GUI.Label(new Rect(0, h * 0.18f, w, 80), "NO ESCAPASTE", _title);
+                GUI.Label(new Rect(0, h * 0.18f + 80, w, 34), $"{gm.CaughtBy} te atrapó tres veces", new GUIStyle(_label) { alignment = TextAnchor.MiddleCenter });
+            }
+            GUI.Label(new Rect(0, h * 0.18f + 160, w, 30), "Cada noche cambian el payaso, el cuarto donde despiertas y dónde está la llave.", new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter });
+
+            float bx = w / 2 - 140, by = h * 0.55f;
+            if (GUI.Button(new Rect(bx, by, 280, 64), "Otra noche", _button)) gm.StartEscape(run.Character);
+            if (GUI.Button(new Rect(bx, by + 78, 280, 64), "Cambiar integrante", _button)) _selecting = true;
+            if (GUI.Button(new Rect(bx, by + 156, 280, 64), "Menú", _button)) gm.BackToMenu();
+            return true;
+        }
+    }
+}

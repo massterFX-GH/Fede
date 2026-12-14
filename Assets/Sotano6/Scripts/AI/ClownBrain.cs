@@ -322,7 +322,7 @@ namespace Sotano6.AI
             bool playerInside = _player.IsHidden && _player.HiddenIn == _spotTarget;
             if (playerInside && (alwaysCatch || !_player.HoldingBreath))
             {
-                GameManager.Instance.PlayerCaught(this);
+                GameManager.Instance.OnClownCatch(this);
                 return;
             }
 
@@ -447,7 +447,7 @@ namespace Sotano6.AI
             if (_player.IsHidden) return;
             var d = _player.transform.position - transform.position;
             if (Mathf.Abs(d.y) < 1.5f && Flat(d).magnitude < profile.catchDistance * profile.scale)
-                GameManager.Instance.PlayerCaught(this);
+                GameManager.Instance.OnClownCatch(this);
         }
 
         void TickFootsteps()

@@ -1,0 +1,167 @@
+using Sotano6.AI;
+using Sotano6.Audio;
+using Sotano6.Core;
+using Sotano6.Gameplay;
+using Sotano6.Player;
+using Sotano6.UI;
+using UnityEngine;
+
+namespace Sotano6.Escape
+{
+    /// <summary>
+    /// Puerta de un cuarto de la casa. Se abre hacia el lado contrario de quien la empuja; hace ruido
+    /// (menos con sigilo alto). El payaso las abre solo al pasar.
+    /// </summary>
+    public class HouseDoor : Interactable
+    {
+        public string Id;
+        Transform _hinge;
+        bool _open;
+        float _angle;
+        float _target;
+
+        public bool IsOpen => _open;
+
+        public override string Prompt => _open ? "Cerrar la puerta" : "Abrir la puerta";
+
+        public void Init(string id, Transform hinge, bool open)
+        {
+            Id = id;
+            _hinge = hinge;
+            _open = open;
+            _target = _angle = open ? 95f : 0f;
+            _hinge.localRotation = Quaternion.Euler(0f, _angle, 0f);
+        }
+
+        public override void Interact(PlayerController player)
+        {
+            SetOpen(!_open, player.transform.position);
+            var gm = GameManager.Instance;
+            float factor = gm != null && gm.Escape != null ? Characters.NoiseFactor(gm.Escape.Character) : 1f;
+            NoiseSystem.Emit(transform.position, 7f * factor, this);
+            HorrorAudio.PlayAt(HorrorAudio.Clip.Step, transform.position, 0.45f * factor);
+        }
+
+        void SetOpen(bool open, Vector3 from)
+        {
+            _open = open;
+            if (open)
+            {
+                // Se abre alejándose de quien empuja.
+                float side = Vector3.Dot(from - _hinge.position, _hinge.parent.forward);
+                _target = side > 0f ? 95f : -95f;
+            }
+            else _target = 0f;
+
+            var run = GameManager.Instance != null ? GameManager.Instance.Escape : null;
+            if (run != null)
+            {
+                if (open) run.OpenDoors.Add(Id);
+                else run.OpenDoors.Remove(Id);
+            }
+        }
+
+        void Update()
+        {
+            if (_hinge == null) return;
+            if (!Mathf.Approximately(_angle, _target))
+            {
+                _angle = Mathf.MoveTowards(_angle, _target, 260f * Time.deltaTime);
+                _hinge.localRotation = Quaternion.Euler(0f, _angle, 0f);
+            }
+
+            // El payaso abre de un empujón las puertas cerradas que tiene delante.
+            if (_open) return;
+            var gm = GameManager.Instance;
+            if (gm == null) return;
+            var center = transform.position;
+            foreach (var c in gm.Clowns)
+            {
+                if (c == null) continue;
+                var d = c.transform.position - center;
+                d.y = 0f;
+                if (d.sqrMagnitude < 1.8f * 1.8f)
+                {
+                    SetOpen(true, c.transform.position);
+                    HorrorAudio.PlayAt(HorrorAudio.Clip.Step, center, 0.9f);
+                    break;
+                }
+            }
+        }
+    }
+
+    /// <summary>Objeto que se recoge (llaves, herramientas...). Brilla un poco para encontrarlo a oscuras.</summary>
+    public class EscapeItemPickup : Interactable
+    {
+        public ItemState State;
+        Vector3 _base;
+        float _phase;
+
+        public override string Prompt => "Recoger: " + (State != null ? State.Name : "objeto");
+
+        void Start()
+        {
+            _base = transform.position;
+            _phase = Random.value * 6f;
+        }
+
+        void Update()
+        {
+            transform.position = _base + Vector3.up * (0.04f + Mathf.Sin((Time.time + _phase) * 2f) * 0.03f);
+            transform.Rotate(0f, 45f * Time.deltaTime, 0f, Space.World);
+        }
+
+        public override void Interact(PlayerController player)
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || State == null) return;
+            gm.EscapePickup(this);
+        }
+    }
+
+    /// <summary>Escalera o puerta que lleva a otra zona de la casa.</summary>
+    public class AreaLinkDoor : Interactable
+    {
+        public AreaLink Link;
+
+        public override string Prompt => Link != null ? Link.Prompt : "";
+
+        public override void Interact(PlayerController player)
+        {
+            if (Link != null && GameManager.Instance != null) GameManager.Instance.EscapeUseLink(Link);
+        }
+    }
+
+    /// <summary>Puerta principal: la salida. Pide la llave.</summary>
+    public class FrontDoor : Interactable
+    {
+        float _rattleCooldown;
+
+        public override string Prompt
+        {
+            get
+            {
+                var run = GameManager.Instance != null ? GameManager.Instance.Escape : null;
+                if (run != null && run.Has(EscapeRun.FrontKey)) return "Abrir la puerta principal y escapar";
+                return "Puerta principal: cerrada con llave";
+            }
+        }
+
+        public override void Interact(PlayerController player)
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || gm.Escape == null) return;
+            if (gm.Escape.Has(EscapeRun.FrontKey))
+            {
+                gm.EscapeWin();
+                return;
+            }
+            if (Time.time < _rattleCooldown) return;
+            _rattleCooldown = Time.time + 1.5f;
+            // Forcejear con la puerta hace mucho ruido.
+            NoiseSystem.Emit(transform.position, 14f, this);
+            HorrorAudio.PlayAt(HorrorAudio.Clip.Step, transform.position, 1f);
+            GameUI.Toast("Está cerrada con llave. Busca la llave de la puerta principal");
+        }
+    }
+}

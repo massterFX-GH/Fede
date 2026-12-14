@@ -22,7 +22,8 @@ namespace Sotano6.Generation
         FindExit, // la salida ya está abierta: solo hay que encontrarla
         Fuses,    // recoger fusibles
         Candles,  // encender velas
-        Balls     // meter pelotas en el agujero del escenario
+        Balls,    // meter pelotas en el agujero del escenario
+        Escape    // modo escape: la casa de Fede, con sus propias salidas
     }
 
     /// <summary>Objetos de decoración. Cada uno tiene una figura provisional hasta que llegue el arte.</summary>
