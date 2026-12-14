@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Sotano6.Core;
 using Sotano6.Gameplay;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace Sotano6.Generation
@@ -22,7 +23,8 @@ namespace Sotano6.Generation
     /// piezas del kit (o paredes provisionales), decoración, pintadas, luces, objetivo, generadores,
     /// trampas, escondites, código oculto y la salida.
     /// </summary>
-    public static class FloorBuilder
+    [AutoStaticsCleanup]
+    public static partial class FloorBuilder
     {
         public const float CellSize = 4f;
         public const float WallHeight = 3f;

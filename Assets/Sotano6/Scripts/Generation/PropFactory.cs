@@ -13,13 +13,42 @@ namespace Sotano6.Generation
         public static GameObject Create(PropKind kind, Transform parent, Vector3 pos, Quaternion rot)
         {
             var prefab = Resources.Load<GameObject>("Sotano6/Props/" + kind);
-            if (prefab != null) return Object.Instantiate(prefab, pos, rot, parent);
+            if (prefab != null)
+            {
+                var go = Object.Instantiate(prefab, pos, rot, parent);
+                go.name = kind.ToString();
+                if (go.GetComponentInChildren<Collider>() == null) FitBoxCollider(go.transform);
+                return go;
+            }
 
             var root = new GameObject(kind.ToString()).transform;
             root.SetParent(parent, false);
             root.SetPositionAndRotation(pos, rot);
             Build(kind, root);
             return root.gameObject;
+        }
+
+        /// <summary>Los modelos importados (FBX) no traen colliders: se les pone una caja que los envuelve.</summary>
+        public static void FitBoxCollider(Transform root)
+        {
+            bool any = false;
+            var b = new Bounds();
+            foreach (var mf in root.GetComponentsInChildren<MeshFilter>())
+            {
+                if (mf.sharedMesh == null) continue;
+                var mb = mf.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    var corner = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    var local = root.InverseTransformPoint(mf.transform.TransformPoint(corner));
+                    if (!any) { b = new Bounds(local, Vector3.zero); any = true; }
+                    else b.Encapsulate(local);
+                }
+            }
+            if (!any) return;
+            var col = root.gameObject.AddComponent<BoxCollider>();
+            col.center = b.center;
+            col.size = b.size;
         }
 
         static Material M(string key, Color c, Color? glow = null) => Placeholder.Mat("prop_" + key, c, glow);
