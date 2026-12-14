@@ -36,6 +36,7 @@ namespace Sotano6.Generation
             new Vector2Int(Mathf.FloorToInt(p.x / CellSize), Mathf.FloorToInt(p.z / CellSize));
 
         static Font _font;
+        static Mesh _cone;
         static Font LegacyFont => _font != null ? _font : (_font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"));
 
         public static BuiltFloor Build(FloorLayout layout, ScenarioDefinition scenario)
@@ -119,12 +120,15 @@ namespace Sotano6.Generation
         static void BuildPlaceholderShell(FloorLayout l, ScenarioDefinition s, Transform parent)
         {
             var kit = s.kit;
-            var wallMat = kit != null && kit.wall != null ? kit.wall : Placeholder.Mat("wall_" + s.id, s.wall);
-            var floorMat = kit != null && kit.floor != null ? kit.floor : Placeholder.Mat("floor_" + s.id, s.floor, smoothness: 0.05f);
-            var ceilMat = kit != null && kit.ceiling != null ? kit.ceiling : Placeholder.Mat("ceil_" + s.id, s.ceiling);
-            var trimMat = Placeholder.Mat("trim_" + s.id, s.wall * 0.55f);
-
             float w = l.Width * CellSize, h = l.Height * CellSize;
+            var wallMat = kit != null && kit.wall != null ? kit.wall
+                : SurfaceMaterials.Get(s, SurfaceMaterials.Surface.Wall, new Vector2(CellSize + WallThickness, WallHeight), s.wall);
+            var floorMat = kit != null && kit.floor != null ? kit.floor
+                : SurfaceMaterials.Get(s, SurfaceMaterials.Surface.Floor, new Vector2(w, h), s.floor);
+            var ceilMat = kit != null && kit.ceiling != null ? kit.ceiling
+                : SurfaceMaterials.Get(s, SurfaceMaterials.Surface.Ceiling, new Vector2(w, h), s.ceiling);
+            var trimMat = Placeholder.Mat("trim_" + s.id, s.wall * 0.35f);
+
             Placeholder.Box("Suelo", parent, new Vector3(w / 2f, -0.1f, h / 2f), new Vector3(w, 0.2f, h), floorMat);
             Placeholder.Box("Techo", parent, new Vector3(w / 2f, WallHeight + 0.1f, h / 2f), new Vector3(w, 0.2f, h), ceilMat);
 
@@ -153,7 +157,9 @@ namespace Sotano6.Generation
         static void BuildLights(FloorLayout l, ScenarioDefinition s, Transform root, BuiltFloor built)
         {
             var color = s.kit != null ? s.kit.lampColor : s.lamp;
-            var panelMat = Placeholder.Mat("lamp_" + s.id, Color.white, color * 2.2f);
+            var panelMat = Placeholder.Mat("lamp_" + s.id, Color.white, color * 3.5f);
+            var coneMat = SurfaceMaterials.Additive("cone_" + s.id, new Color(color.r, color.g, color.b, 0.07f));
+            if (_cone == null) _cone = SurfaceMaterials.LightCone(0.45f, 1.7f, WallHeight - 0.3f);
             foreach (var c in l.Lights)
             {
                 var go = new GameObject("Lampara");
@@ -166,8 +172,17 @@ namespace Sotano6.Generation
                 light.intensity = 2.2f;
                 light.shadows = LightShadows.None;
                 var panel = Placeholder.Box("Panel", go.transform, new Vector3(0f, 0.2f, 0f), new Vector3(1.2f, 0.04f, 0.5f), panelMat, collider: false);
+                var cone = new GameObject("Cono de luz");
+                cone.transform.SetParent(go.transform, false);
+                cone.transform.localPosition = new Vector3(0f, 0.15f, 0f);
+                cone.AddComponent<MeshFilter>().sharedMesh = _cone;
+                var coneRenderer = cone.AddComponent<MeshRenderer>();
+                coneRenderer.sharedMaterial = coneMat;
+                coneRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                coneRenderer.receiveShadows = false;
                 var flicker = go.AddComponent<FlickerLight>();
                 flicker.panel = panel.GetComponent<Renderer>();
+                flicker.cone = coneRenderer;
                 built.Lights.Add(flicker);
             }
         }

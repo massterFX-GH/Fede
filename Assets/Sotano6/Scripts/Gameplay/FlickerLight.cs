@@ -7,6 +7,8 @@ namespace Sotano6.Gameplay
     public class FlickerLight : MonoBehaviour
     {
         public Renderer panel;
+        [Tooltip("Cono de luz falso bajo la lámpara.")]
+        public Renderer cone;
         Light _light;
         float _baseIntensity;
         float _nextFlicker;
@@ -28,6 +30,7 @@ namespace Sotano6.Gameplay
             {
                 _light.enabled = false;
                 if (panel != null) panel.enabled = false;
+                if (cone != null) cone.enabled = false;
                 return;
             }
 
@@ -45,6 +48,7 @@ namespace Sotano6.Gameplay
             _light.enabled = true;
             _light.intensity = on ? _baseIntensity * level : _baseIntensity * 0.03f;
             if (panel != null) panel.enabled = on;
+            if (cone != null) cone.enabled = on && level > 0.5f;
         }
     }
 }

@@ -1,5 +1,6 @@
 using Sotano6.AI;
 using Sotano6.Audio;
+using Sotano6.Generation;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -26,6 +27,10 @@ namespace Sotano6.Core
         FilmGrain _grain;
         ChromaticAberration _chroma;
         ColorAdjustments _color;
+        Bloom _bloom;
+        ParticleSystem _dust;
+        string _tintFor;
+        static bool Mobile => Application.isMobilePlatform;
         AudioSource _drone, _heart;
         float _beatTimer;
 
@@ -50,6 +55,18 @@ namespace Sotano6.Core
 
             _chroma = profile.Add<ChromaticAberration>(true);
             _chroma.intensity.Override(0.08f);
+            _chroma.active = !Mobile; // en el teléfono se ahorra este efecto
+
+            // Brillo suave en lámparas, ojos de los payasos y pantallas.
+            _bloom = profile.Add<Bloom>(true);
+            _bloom.threshold.Override(0.95f);
+            _bloom.intensity.Override(Mobile ? 0.6f : 0.9f);
+            _bloom.scatter.Override(0.65f);
+            _bloom.highQualityFiltering.Override(!Mobile);
+            _bloom.downscale.Override(Mobile ? BloomDownscaleMode.Quarter : BloomDownscaleMode.Half);
+
+            var tone = profile.Add<Tonemapping>(true);
+            tone.mode.Override(TonemappingMode.ACES);
 
             _color = profile.Add<ColorAdjustments>(true);
             _color.saturation.Override(-28f);
@@ -57,6 +74,7 @@ namespace Sotano6.Core
             _color.postExposure.Override(0.1f);
 
             EnablePostOnCamera();
+            CreateDust();
 
             _drone = gameObject.AddComponent<AudioSource>();
             _drone.clip = HorrorAudio.Get(HorrorAudio.Clip.Drone);
@@ -77,9 +95,92 @@ namespace Sotano6.Core
             if (data != null) data.renderPostProcessing = true;
         }
 
+        /// <summary>Motas de polvo flotando alrededor de la cámara: se ven al cruzar la luz.</summary>
+        void CreateDust()
+        {
+            var cam = Camera.main;
+            if (cam == null) return;
+            var go = new GameObject("Polvo");
+            go.transform.SetParent(cam.transform, false);
+            go.transform.localPosition = new Vector3(0f, 0f, 3f);
+            _dust = go.AddComponent<ParticleSystem>();
+            _dust.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = _dust.main;
+            main.loop = true;
+            main.duration = 5f;
+            main.startLifetime = 8f;
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.008f, 0.025f);
+            main.startColor = new Color(1f, 0.95f, 0.85f, 0.35f);
+            main.maxParticles = Mobile ? 60 : 180;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var emission = _dust.emission;
+            emission.rateOverTime = Mobile ? 8f : 24f;
+            var shape = _dust.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(6f, 3f, 6f);
+            var noise = _dust.noise;
+            noise.enabled = true;
+            noise.strength = 0.08f;
+            noise.frequency = 0.3f;
+            noise.quality = ParticleSystemNoiseQuality.Low;
+            var fade = _dust.colorOverLifetime;
+            fade.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.3f), new GradientAlphaKey(1f, 0.7f), new GradientAlphaKey(0f, 1f) });
+            fade.color = grad;
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = SurfaceMaterials.Additive("dust", Color.white, SurfaceMaterials.SoftDot);
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            _dust.Play();
+        }
+
+        /// <summary>Patrón de la linterna del celular: centro intenso, anillo y bordes sucios.</summary>
+        static Texture2D MakeCookie()
+        {
+            const int n = 128;
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = "S6_FlashCookie", wrapMode = TextureWrapMode.Clamp };
+            var rnd = new System.Random(6);
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float d = new Vector2(x - n / 2f, y - n / 2f).magnitude / (n / 2f);
+                    float v = Mathf.Clamp01(1f - d);
+                    v = Mathf.Pow(v, 0.6f);
+                    v += 0.25f * Mathf.Exp(-Mathf.Pow((d - 0.55f) * 9f, 2f)); // anillo del reflector
+                    v *= 0.88f + 0.12f * (float)rnd.NextDouble();             // suciedad de la lente
+                    if (d > 0.97f) v = 0f;
+                    t.SetPixel(x, y, new Color(v, v, v, v));
+                }
+            t.Apply();
+            return t;
+        }
+
+        Texture2D _cookie;
+
+        void ApplyScenarioLook(GameManager gm)
+        {
+            var s = gm.Scenario;
+            if (s == null || s.id == _tintFor) return;
+            _tintFor = s.id;
+            // Un tinte suave del color de las lámparas: cada escenario tiene su "temperatura".
+            var tint = Color.Lerp(Color.white, s.lamp, 0.25f);
+            _color.colorFilter.Override(tint);
+
+            var flash = gm.Player != null ? gm.Player.Flashlight : null;
+            if (flash != null && flash.cookie == null)
+            {
+                if (_cookie == null) _cookie = MakeCookie();
+                flash.cookie = _cookie;
+            }
+        }
+
         void Update()
         {
             var gm = GameManager.Instance;
+            if (gm != null && _color != null) ApplyScenarioLook(gm);
             float target = 0f;
             if (gm != null && gm.State == GameManager.GameState.Playing && gm.Player != null)
             {
