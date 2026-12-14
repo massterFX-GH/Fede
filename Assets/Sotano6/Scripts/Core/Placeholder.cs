@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace Sotano6.Core
@@ -9,7 +10,8 @@ namespace Sotano6.Core
     /// Nota: en una compilación final los shaders buscados por nombre deben estar incluidos;
     /// cuando lleguen los materiales de los artistas esto deja de usarse.
     /// </summary>
-    public static class Placeholder
+    [AutoStaticsCleanup]
+    public static partial class Placeholder
     {
         static readonly Dictionary<string, Material> Cache = new Dictionary<string, Material>();
         static Shader _lit;
@@ -36,7 +38,6 @@ namespace Sotano6.Core
             if (emission.HasValue)
             {
                 m.EnableKeyword("_EMISSION");
-                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
                 m.SetColor("_EmissionColor", emission.Value);
             }
             Cache[key] = m;

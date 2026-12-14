@@ -2,6 +2,7 @@ using System.Collections;
 using Sotano6.AI;
 using Sotano6.Core;
 using Sotano6.Player;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace Sotano6.UI
@@ -10,7 +11,8 @@ namespace Sotano6.UI
     /// Interfaz provisional dibujada con IMGUI: menú, HUD, controles táctiles, pausa y fin de partida.
     /// Sirve para probar el juego; los artistas la reemplazarán por la interfaz final.
     /// </summary>
-    public class GameUI : MonoBehaviour
+    [AutoStaticsCleanup]
+    public partial class GameUI : MonoBehaviour
     {
         static GameUI _instance;
 

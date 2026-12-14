@@ -34,9 +34,9 @@ namespace Sotano6.Generation
         public Material ceiling;
 
         [Header("Ambiente")]
-        public Color ambient = new Color(0.09f, 0.08f, 0.05f);
+        public Color ambient = new Color(0.16f, 0.145f, 0.09f);
         public Color fog = new Color(0.05f, 0.045f, 0.02f);
-        [Range(0f, 0.2f)] public float fogDensity = 0.07f;
+        [Range(0f, 0.2f)] public float fogDensity = 0.045f;
         public Color lampColor = new Color(1f, 0.93f, 0.65f);
 
         public GameObject[] Get(ModuleShape shape)

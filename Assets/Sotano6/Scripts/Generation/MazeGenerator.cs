@@ -225,7 +225,7 @@ namespace Sotano6.Generation
 
         static void PlaceLights(FloorLayout l, System.Random rng)
         {
-            const int maxLights = 10;
+            const int maxLights = 14;
             var cells = new List<Vector2Int>();
             for (int x = 0; x < l.Width; x++)
                 for (int y = 0; y < l.Height; y++)

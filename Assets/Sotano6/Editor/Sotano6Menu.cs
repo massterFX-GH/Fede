@@ -27,7 +27,7 @@ namespace Sotano6.EditorTools
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
 
             // Sin luz direccional: el juego es oscuro.
-            foreach (var light in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+            foreach (var light in Object.FindObjectsByType<Light>())
                 if (light.type == LightType.Directional) Object.DestroyImmediate(light.gameObject);
 
             new GameObject("Sotano6_Juego").AddComponent<GameManager>();

@@ -16,7 +16,7 @@ Diseño completo: [Sótano 6: documento de diseño](https://claude.ai/artifact/U
    git fetch origin main
    git checkout -b main --track origin/main
    ```
-4. Abre el proyecto en Unity. En el menú de arriba, elige **Sótano 6 → Crear o abrir la escena de juego** y pulsa **Play**.
+4. Abre el proyecto en Unity y pulsa **Play** en cualquier escena: si no tiene el juego, se crea solo. Para tener una escena propia del juego, usa el menú **Sótano 6 → Crear o abrir la escena de juego**.
 5. Sube la configuración que creó Unity, para que el resto del equipo tenga el mismo proyecto:
    ```bash
    git add -A

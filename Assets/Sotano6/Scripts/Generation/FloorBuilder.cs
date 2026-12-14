@@ -62,11 +62,11 @@ namespace Sotano6.Generation
         static void ApplyAmbience(ModuleCatalog kit)
         {
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = kit != null ? kit.ambient : new Color(0.09f, 0.08f, 0.05f);
+            RenderSettings.ambientLight = kit != null ? kit.ambient : new Color(0.16f, 0.145f, 0.09f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = kit != null ? kit.fog : new Color(0.05f, 0.045f, 0.02f);
-            RenderSettings.fogDensity = kit != null ? kit.fogDensity : 0.07f;
+            RenderSettings.fogDensity = kit != null ? kit.fogDensity : 0.045f;
             var cam = Camera.main;
             if (cam != null)
             {
@@ -140,8 +140,8 @@ namespace Sotano6.Generation
                 var light = go.AddComponent<Light>();
                 light.type = LightType.Point;
                 light.color = color;
-                light.range = 7f;
-                light.intensity = 1.6f;
+                light.range = 8f;
+                light.intensity = 2.2f;
                 light.shadows = LightShadows.None;
                 var panel = Placeholder.Box("Panel", go.transform, new Vector3(0f, 0.2f, 0f), new Vector3(1.2f, 0.04f, 0.5f), panelMat, collider: false);
                 var flicker = go.AddComponent<FlickerLight>();

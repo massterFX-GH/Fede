@@ -1,3 +1,4 @@
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -12,7 +13,8 @@ namespace Sotano6.Player
     /// Une teclado y ratón, mando y pantalla táctil en un solo estado que lee el jugador.
     /// En el teléfono: mitad izquierda = joystick, mitad derecha = mirar, y botones en la esquina inferior derecha.
     /// </summary>
-    public class GameInput : MonoBehaviour
+    [AutoStaticsCleanup]
+    public partial class GameInput : MonoBehaviour
     {
         public static GameInput Instance { get; private set; }
 

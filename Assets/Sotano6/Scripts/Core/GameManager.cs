@@ -5,6 +5,7 @@ using Sotano6.Gameplay;
 using Sotano6.Generation;
 using Sotano6.Player;
 using Sotano6.UI;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace Sotano6.Core
@@ -13,8 +14,20 @@ namespace Sotano6.Core
     /// Dirige la partida: arma cada piso, coloca al jugador y a los payasos, cuenta fusibles,
     /// baja de piso y termina la partida cuando atrapan al jugador.
     /// </summary>
-    public class GameManager : MonoBehaviour
+    [AutoStaticsCleanup]
+    public partial class GameManager : MonoBehaviour
     {
+        /// <summary>
+        /// Si la escena no tiene GameManager, se crea uno al pulsar Play.
+        /// Así el juego arranca en cualquier escena, también en la SampleScene de la plantilla.
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void AutoBootstrap()
+        {
+            if (FindAnyObjectByType<GameManager>() == null)
+                new GameObject("Sotano6_Juego").AddComponent<GameManager>();
+        }
+
         public enum GameState { Menu, Playing, Paused, Transition, GameOver }
 
         public static GameManager Instance { get; private set; }
@@ -65,7 +78,7 @@ namespace Sotano6.Core
             if (GetComponent<TensionDirector>() == null) gameObject.AddComponent<TensionDirector>();
 
             // La escena de juego no lleva luz direccional: todo es oscuro salvo lámparas y linterna.
-            foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+            foreach (var l in FindObjectsByType<Light>())
                 if (l.type == LightType.Directional) l.enabled = false;
 
             var playerGo = new GameObject("Fede");
