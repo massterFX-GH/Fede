@@ -14,6 +14,7 @@ namespace Sotano6.Gameplay
         float _nextFlicker;
         float _flickerUntil;
         float _power = 1f;
+        Camera _cam;
 
         void Awake()
         {
@@ -48,7 +49,19 @@ namespace Sotano6.Gameplay
             _light.enabled = true;
             _light.intensity = on ? _baseIntensity * level : _baseIntensity * 0.03f;
             if (panel != null) panel.enabled = on;
-            if (cone != null) cone.enabled = on && level > 0.5f;
+            if (cone != null)
+            {
+                // Desde dentro del cono se verían sus caras como planos: se oculta cuando la cámara pasa por debajo.
+                if (_cam == null) _cam = Camera.main;
+                bool under = false;
+                if (_cam != null)
+                {
+                    var d = _cam.transform.position - transform.position;
+                    d.y = 0f;
+                    under = d.sqrMagnitude < 2.2f * 2.2f;
+                }
+                cone.enabled = on && level > 0.5f && !under;
+            }
         }
     }
 }

@@ -186,9 +186,9 @@ namespace Sotano6.Generation
         static void BuildLights(FloorLayout l, ScenarioDefinition s, Transform root, BuiltFloor built)
         {
             var color = s.kit != null ? s.kit.lampColor : s.lamp;
-            var panelMat = Placeholder.Mat("lamp_" + s.id, Color.white, color * 3.5f);
+            var panelMat = Placeholder.Mat("lamp_" + s.id, Color.white, color * 2.6f);
             var coneMat = SurfaceMaterials.Additive("cone_" + s.id, new Color(color.r, color.g, color.b, 0.07f));
-            if (_cone == null) _cone = SurfaceMaterials.LightCone(0.45f, 1.7f, WallHeight - 0.3f);
+            if (_cone == null) _cone = SurfaceMaterials.LightCone(0.45f, 1.3f, WallHeight - 0.4f);
             foreach (var c in l.Lights)
             {
                 bool inArena = l.Arena.width > 0 && l.Arena.Contains(c);
