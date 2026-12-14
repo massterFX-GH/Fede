@@ -281,6 +281,7 @@ namespace Sotano6.Generation
                 width = longest * 0.6f * tm.fontSize * tm.characterSize * 0.1f;
             }
             if (width > MaxTextWidth) tm.characterSize *= MaxTextWidth / width;
+            go.AddComponent<FrontFacingText>();
             return tm;
         }
 
@@ -391,8 +392,21 @@ namespace Sotano6.Generation
                 glow.transform.SetParent(arena, false);
                 glow.transform.localPosition = new Vector3(0f, WallHeight - 0.3f, 0f);
                 glow.type = LightType.Point;
-                glow.range = side * 0.9f;
-                glow.intensity = 2.5f;
+                glow.range = side * 1.1f;
+                glow.intensity = 4f;
+                // Antorchas en las cuatro esquinas de la carpa.
+                for (int i = 0; i < 4; i++)
+                {
+                    var dir = Quaternion.Euler(0f, i * 90f + 45f, 0f) * Vector3.forward;
+                    var torch = new GameObject("Antorcha").AddComponent<Light>();
+                    torch.transform.SetParent(arena, false);
+                    torch.transform.position = center + dir * (side * 0.38f) + Vector3.up * 2.2f;
+                    torch.type = LightType.Point;
+                    torch.range = side * 0.6f;
+                    torch.intensity = 2.5f;
+                    torch.color = new Color(1f, 0.6f, 0.3f);
+                    torch.gameObject.AddComponent<FlickerLight>();
+                }
                 glow.color = new Color(1f, 0.35f, 0.25f);
             }
         }
@@ -676,7 +690,7 @@ namespace Sotano6.Generation
                     // Van 1,5 cm por delante de la cara de la pared, mirando hacia dentro de la celda (se leen bien).
                     AgainstWall(c, d, 0.015f, out var pos, out _);
                     var word = TwoLines(s.wallWords[rng.Next(s.wallWords.Length)]);
-                    var tm = Text(root, word, pos + Vector3.up * (1.9f + (float)rng.NextDouble() * 0.5f), Quaternion.LookRotation(DirUtil.Forward(d)), paint, 0.045f);
+                    var tm = Text(root, word, pos + Vector3.up * (1.9f + (float)rng.NextDouble() * 0.5f), Quaternion.LookRotation(DirUtil.Forward(d)), paint, 0.07f);
                     tm.transform.Rotate(0f, 0f, (float)rng.NextDouble() * 10f - 5f);
                     count--;
                     break;
