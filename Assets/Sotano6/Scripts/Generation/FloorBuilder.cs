@@ -76,14 +76,24 @@ namespace Sotano6.Generation
             return built;
         }
 
+        /// <summary>Fracción del color de las lámparas que se usa como luz ambiente mínima.</summary>
+        const float AmbientFromLamp = 0.2f;
+
+        static Color Max(Color a, Color b) => new Color(Mathf.Max(a.r, b.r), Mathf.Max(a.g, b.g), Mathf.Max(a.b, b.b), 1f);
+
         static void ApplyAmbience(ScenarioDefinition s)
         {
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = s.kit != null ? s.kit.ambient : s.ambient;
+            // Oscuro pero legible también en la pantalla de un teléfono: un mínimo de luz ambiente del color
+            // de las lámparas, y niebla teñida (no negra) para que el fondo de los pasillos se lea como "bruma".
+            var lamp = s.kit != null ? s.kit.lampColor : s.lamp;
+            var ambient = s.kit != null ? s.kit.ambient : s.ambient;
+            RenderSettings.ambientLight = Max(ambient, lamp * AmbientFromLamp);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = s.kit != null ? s.kit.fog : s.fog;
-            RenderSettings.fogDensity = s.kit != null ? s.kit.fogDensity : s.fogDensity;
+            var fog = s.kit != null ? s.kit.fog : s.fog;
+            RenderSettings.fogColor = Color.Lerp(fog, lamp * 0.1f, 0.5f);
+            RenderSettings.fogDensity = (s.kit != null ? s.kit.fogDensity : s.fogDensity) * 0.75f;
             var cam = Camera.main;
             if (cam != null)
             {
@@ -168,8 +178,8 @@ namespace Sotano6.Generation
                 var light = go.AddComponent<Light>();
                 light.type = LightType.Point;
                 light.color = color;
-                light.range = 8f;
-                light.intensity = 2.2f;
+                light.range = 10f;
+                light.intensity = 3.6f;
                 light.shadows = LightShadows.None;
                 var panel = Placeholder.Box("Panel", go.transform, new Vector3(0f, 0.2f, 0f), new Vector3(1.2f, 0.04f, 0.5f), panelMat, collider: false);
                 var cone = new GameObject("Cono de luz");
@@ -322,8 +332,15 @@ namespace Sotano6.Generation
             }
             else
             {
-                // Templo de los payasos: carpa de circo con la corona en el centro.
+                // Templo de los payasos: carpa de circo con la corona en el centro, iluminada en rojo desde arriba.
                 PropFactory.Create(PropKind.Crown, arena, center - Vector3.forward * 0.6f, Quaternion.identity);
+                var glow = new GameObject("Luz del templo").AddComponent<Light>();
+                glow.transform.SetParent(arena, false);
+                glow.transform.localPosition = new Vector3(0f, WallHeight - 0.3f, 0f);
+                glow.type = LightType.Point;
+                glow.range = side * 0.9f;
+                glow.intensity = 2.5f;
+                glow.color = new Color(1f, 0.35f, 0.25f);
                 var stripeA = Placeholder.Mat("tentA", new Color(0.6f, 0.08f, 0.1f));
                 var stripeB = Placeholder.Mat("tentB", new Color(0.85f, 0.8f, 0.7f));
                 for (int i = 0; i < 8; i++)
@@ -554,7 +571,7 @@ namespace Sotano6.Generation
             {
                 var c = l.CodeMarks[i];
                 if (!TakeWall(l, c, used, out var side)) continue;
-                AgainstWall(c, side, -0.02f, out var pos, out var rot);
+                AgainstWall(c, side, 0.015f, out var pos, out var rot);
                 var fwd = DirUtil.Forward(side);
                 var tm = Text(root, $"{names[i]} cifra\n{l.Code[i]}", pos + Vector3.up * 1.6f, Quaternion.LookRotation(fwd), new Color(0.3f, 1f, 0.4f), 0.05f);
                 tm.gameObject.AddComponent<HiddenMark>();
@@ -589,16 +606,23 @@ namespace Sotano6.Generation
         static void BuildWords(FloorLayout l, ScenarioDefinition s, Transform root, System.Random rng, HashSet<(Vector2Int, Dir)> used)
         {
             if (s.wallWords == null || s.wallWords.Length == 0) return;
-            int count = Mathf.Max(2, l.Width * l.Height / 12);
-            var paint = new Color(0.45f, 0.02f, 0.02f);
-            for (int i = 0; i < count * 4 && count > 0; i++)
+            int count = Mathf.Max(2, l.Width * l.Height / 14);
+            var paint = new Color(0.5f, 0.03f, 0.03f);
+            var painted = new HashSet<Vector2Int>();
+            for (int i = 0; i < count * 6 && count > 0; i++)
             {
                 var c = new Vector2Int(rng.Next(l.Width), rng.Next(l.Height));
+                // Una pintada por celda como mucho, y nunca en dos celdas vecinas: así no se montan.
+                bool near = false;
+                foreach (var p in painted) if (Mathf.Abs(p.x - c.x) + Mathf.Abs(p.y - c.y) <= 1) near = true;
+                if (near) continue;
                 foreach (var d in DirUtil.Cardinals)
                 {
                     if (l.IsOpen(c, d) || used.Contains((c, d))) continue;
+                    painted.Add(c);
                     // Las pintadas pueden ir encima de la decoración: no marcan el lado como usado.
-                    AgainstWall(c, d, -0.02f, out var pos, out _);
+                    // Van 1,5 cm por delante de la cara de la pared, mirando hacia dentro de la celda (se leen bien).
+                    AgainstWall(c, d, 0.015f, out var pos, out _);
                     var word = s.wallWords[rng.Next(s.wallWords.Length)];
                     var tm = Text(root, word, pos + Vector3.up * (1.9f + (float)rng.NextDouble() * 0.5f), Quaternion.LookRotation(DirUtil.Forward(d)), paint, 0.045f);
                     tm.transform.Rotate(0f, 0f, (float)rng.NextDouble() * 10f - 5f);

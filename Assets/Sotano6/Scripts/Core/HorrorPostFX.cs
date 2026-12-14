@@ -71,7 +71,7 @@ namespace Sotano6.Core
             _color = profile.Add<ColorAdjustments>(true);
             _color.saturation.Override(-28f);
             _color.contrast.Override(12f);
-            _color.postExposure.Override(0.1f);
+            _color.postExposure.Override(Mobile ? 0.55f : 0.4f); // los teléfonos se ven más oscuros
 
             EnablePostOnCamera();
             CreateDust();
