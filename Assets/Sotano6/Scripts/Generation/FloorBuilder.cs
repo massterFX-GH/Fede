@@ -245,6 +245,16 @@ namespace Sotano6.Generation
             rot = Quaternion.LookRotation(-fwd);
         }
 
+        /// <summary>Las frases largas van en dos renglones para que quepan grandes en la pared.</summary>
+        static string TwoLines(string text)
+        {
+            if (text.Length <= 12) return text;
+            int mid = text.Length / 2, best = -1;
+            for (int i = 0; i < text.Length; i++)
+                if (text[i] == ' ' && (best < 0 || Mathf.Abs(i - mid) < Mathf.Abs(best - mid))) best = i;
+            return best < 0 ? text : text.Substring(0, best) + "\n" + text.Substring(best + 1);
+        }
+
         static TextMesh Text(Transform parent, string text, Vector3 pos, Quaternion rot, Color color, float size)
         {
             var go = new GameObject("Pintada");
@@ -384,13 +394,6 @@ namespace Sotano6.Generation
                 glow.range = side * 0.9f;
                 glow.intensity = 2.5f;
                 glow.color = new Color(1f, 0.35f, 0.25f);
-                var stripeA = Placeholder.Mat("tentA", new Color(0.6f, 0.08f, 0.1f));
-                var stripeB = Placeholder.Mat("tentB", new Color(0.85f, 0.8f, 0.7f));
-                for (int i = 0; i < 8; i++)
-                {
-                    var stripe = Placeholder.Box("Carpa", arena, new Vector3(0f, WallHeight - 0.05f, 0f), new Vector3(side * 0.95f, 0.05f, side * 0.12f), i % 2 == 0 ? stripeA : stripeB, collider: false);
-                    stripe.transform.localRotation = Quaternion.Euler(0f, i * 22.5f, 0f);
-                }
             }
         }
 
@@ -658,6 +661,12 @@ namespace Sotano6.Generation
                 // Una pintada por celda como mucho, y nunca en dos celdas vecinas: así no se montan.
                 bool near = false;
                 foreach (var p in painted) if (Mathf.Abs(p.x - c.x) + Mathf.Abs(p.y - c.y) <= 1) near = true;
+                // Nada de pintadas dentro o al borde de las salas grandes: desde ahí se ven paredes de lado y de lejos.
+                if (l.Arena.width > 0)
+                {
+                    var grown = new RectInt(l.Arena.xMin - 1, l.Arena.yMin - 1, l.Arena.width + 2, l.Arena.height + 2);
+                    if (grown.Contains(c)) continue;
+                }
                 if (near) continue;
                 foreach (var d in DirUtil.Cardinals)
                 {
@@ -666,7 +675,7 @@ namespace Sotano6.Generation
                     // Las pintadas pueden ir encima de la decoración: no marcan el lado como usado.
                     // Van 1,5 cm por delante de la cara de la pared, mirando hacia dentro de la celda (se leen bien).
                     AgainstWall(c, d, 0.015f, out var pos, out _);
-                    var word = s.wallWords[rng.Next(s.wallWords.Length)];
+                    var word = TwoLines(s.wallWords[rng.Next(s.wallWords.Length)]);
                     var tm = Text(root, word, pos + Vector3.up * (1.9f + (float)rng.NextDouble() * 0.5f), Quaternion.LookRotation(DirUtil.Forward(d)), paint, 0.045f);
                     tm.transform.Rotate(0f, 0f, (float)rng.NextDouble() * 10f - 5f);
                     count--;
