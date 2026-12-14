@@ -282,7 +282,7 @@ def hotel_carpet(n, s=121):
     x, y = coords(n)
     u, v = x * 8, y * 8
     hexes = (np.abs(np.sin(u * math.pi)) + np.abs(np.sin((u * 0.5 + v * 0.866) * math.pi)) + np.abs(np.sin((u * 0.5 - v * 0.866) * math.pi))) / 3
-    a = mix(col((0.25, 0.04, 0.03), n), col((0.55, 0.28, 0.06), n), smooth(0.62, 0.66, hexes))
+    a = mix(col((0.36, 0.07, 0.05), n), col((0.65, 0.36, 0.1), n), smooth(0.62, 0.66, hexes))
     a = mix(a, col((0.06, 0.03, 0.02), n), smooth(0.3, 0.34, 1 - hexes) * 0.0 + smooth(0.86, 0.9, hexes))
     fiber = fbm(s, n, 0.4, lo=200)
     a *= (0.75 + 0.35 * fiber)[..., None]

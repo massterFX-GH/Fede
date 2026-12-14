@@ -37,7 +37,7 @@ namespace Sotano6.Generation
             { "edificio", new Set("plaster_cracked", "concrete_floor", "ceiling_tiles", 0.08f, 0.25f) },
             { "hotel", new Set("hotel_wallpaper", "hotel_carpet", "plaster_ceiling", 0.12f, 0.05f) },
             { "alfa", new Set("metal_panels", "concrete_floor", "metal_panels", 0.45f, 0.35f) },
-            { "templo", new Set("tent_stripes", "mud_floor", "tent_stripes", 0.05f, 0.2f) },
+            { "templo", new Set("tent_stripes", "wood_floor", "tent_stripes", 0.05f, 0.35f) },
             { "show", new Set("acoustic_panels", "stage_floor", "acoustic_panels", 0.05f, 0.8f) },
         };
 

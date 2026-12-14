@@ -95,7 +95,7 @@ namespace Sotano6.Generation
         }
 
         /// <summary>Fracción del color de las lámparas que se usa como luz ambiente mínima.</summary>
-        const float AmbientFromLamp = 0.2f;
+        const float AmbientFromLamp = 0.3f;
 
         static Color Max(Color a, Color b) => new Color(Mathf.Max(a.r, b.r), Mathf.Max(a.g, b.g), Mathf.Max(a.b, b.b), 1f);
 
@@ -106,7 +106,7 @@ namespace Sotano6.Generation
             // de las lámparas, y niebla teñida (no negra) para que el fondo de los pasillos se lea como "bruma".
             var lamp = s.kit != null ? s.kit.lampColor : s.lamp;
             var ambient = s.kit != null ? s.kit.ambient : s.ambient;
-            float boost = s.layout == LayoutStyle.Arena ? 1.4f : 1f; // salas grandes: más luz de relleno
+            float boost = s.layout == LayoutStyle.Arena ? 1.5f : 1f; // salas grandes: más luz de relleno
             RenderSettings.ambientLight = Max(ambient, lamp * AmbientFromLamp * boost);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
@@ -199,7 +199,7 @@ namespace Sotano6.Generation
                 light.type = LightType.Point;
                 light.color = color;
                 light.range = 10f;
-                light.intensity = 3.6f;
+                light.intensity = 4.2f;
                 light.shadows = LightShadows.None;
                 var panel = Placeholder.Box("Panel", go.transform, new Vector3(0f, 0.2f, 0f), new Vector3(1.2f, 0.04f, 0.5f), panelMat, collider: false);
                 var cone = inArena ? null : new GameObject("Cono de luz");
