@@ -140,4 +140,45 @@ namespace Sotano6.EditorTools
             return ok;
         }
     }
+
+    /// <summary>
+    /// Exporta el proyecto de Xcode para iPhone (Builds/iOS). Funciona también desde Windows:
+    /// luego se copia la carpeta al Mac, se abre Unity-iPhone.xcodeproj en Xcode y se pulsa Run con el iPhone conectado.
+    /// </summary>
+    public static class Sotano6IosBuild
+    {
+        [MenuItem("Sótano 6/Exportar proyecto de Xcode (iPhone)", priority = 42)]
+        public static void Export()
+        {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.iOS, BuildTarget.iOS))
+            {
+                Debug.LogError("[Sotano6] Falta el módulo iOS Build Support: instálalo desde Unity Hub.");
+                return;
+            }
+            Sotano6ShaderIncluder.Ensure();
+            string scene = System.IO.File.Exists("Assets/Sotano6/Scenes/Sotano6.unity")
+                ? "Assets/Sotano6/Scenes/Sotano6.unity"
+                : UnityEngine.SceneManagement.SceneManager.GetActiveScene().path;
+            var id = UnityEditor.Build.NamedBuildTarget.iOS;
+            if (PlayerSettings.GetApplicationIdentifier(id).StartsWith("com.DefaultCompany"))
+                PlayerSettings.SetApplicationIdentifier(id, "com.massterfx.sotano6");
+            PlayerSettings.productName = "Sótano 6";
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+            PlayerSettings.allowedAutorotateToPortrait = false;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+            System.IO.Directory.CreateDirectory("Builds/iOS");
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { scene },
+                locationPathName = "Builds/iOS",
+                target = BuildTarget.iOS,
+                options = BuildOptions.Development,
+            });
+            Debug.Log(report.summary.result == BuildResult.Succeeded
+                ? "[Sotano6] Proyecto de Xcode listo en " + System.IO.Path.GetFullPath("Builds/iOS") + ". Cópialo al Mac y ábrelo en Xcode."
+                : "[Sotano6] La exportación para iPhone falló: " + report.summary.result);
+        }
+    }
 }
