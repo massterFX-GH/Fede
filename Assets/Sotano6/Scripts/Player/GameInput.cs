@@ -1,0 +1,206 @@
+using UnityEngine;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.EnhancedTouch;
+using ETouch = UnityEngine.InputSystem.EnhancedTouch.Touch;
+using TouchPhase = UnityEngine.InputSystem.TouchPhase;
+#endif
+
+namespace Sotano6.Player
+{
+    /// <summary>
+    /// Une teclado y ratón, mando y pantalla táctil en un solo estado que lee el jugador.
+    /// En el teléfono: mitad izquierda = joystick, mitad derecha = mirar, y botones en la esquina inferior derecha.
+    /// </summary>
+    public class GameInput : MonoBehaviour
+    {
+        public static GameInput Instance { get; private set; }
+
+        [Header("Sensibilidad")]
+        public float mouseSensitivity = 0.12f;
+        public float gamepadLookSpeed = 160f;
+        public float touchLookSensitivity = 0.18f;
+        [Tooltip("Fuerza los controles táctiles en el editor, para probarlos con el Device Simulator.")]
+        public bool forceTouchControls;
+
+        // Estado leído por el jugador en cada frame.
+        public Vector2 Move { get; private set; }
+        public Vector2 Look { get; private set; } // grados este frame
+        public bool RunHeld { get; private set; }
+        public bool CrouchPressed { get; private set; }
+        public bool InteractPressed { get; private set; }
+        public bool FlashlightPressed { get; private set; }
+        public bool PausePressed { get; private set; }
+
+        public bool TouchMode => forceTouchControls || Application.isMobilePlatform;
+
+        // Botones táctiles (en coordenadas de pantalla con origen abajo a la izquierda).
+        public enum TouchButton { Run, Crouch, Interact, Flashlight }
+        public static readonly TouchButton[] Buttons = { TouchButton.Run, TouchButton.Crouch, TouchButton.Interact, TouchButton.Flashlight };
+
+        // Joystick visible para el HUD.
+        public bool JoystickActive { get; private set; }
+        public Vector2 JoystickOrigin { get; private set; }
+        public Vector2 JoystickKnob { get; private set; }
+        public float JoystickRadius => Screen.height * 0.12f;
+
+#if ENABLE_INPUT_SYSTEM
+        int _moveFinger = -1;
+        int _lookFinger = -1;
+        int _runFinger = -1;
+#endif
+
+        void Awake()
+        {
+            Instance = this;
+#if ENABLE_INPUT_SYSTEM
+            EnhancedTouchSupport.Enable();
+#endif
+        }
+
+        void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
+
+        /// <summary>Rectángulo de un botón táctil, con origen abajo a la izquierda.</summary>
+        public static Rect ButtonRect(TouchButton b)
+        {
+            float s = Screen.height * 0.13f;
+            float m = Screen.height * 0.03f;
+            float right = Screen.width - m - s;
+            switch (b)
+            {
+                case TouchButton.Interact: return new Rect(right, m, s, s);
+                case TouchButton.Run: return new Rect(right - s - m, m, s, s);
+                case TouchButton.Crouch: return new Rect(right - 2 * (s + m), m, s, s);
+                default: return new Rect(right, m * 2 + s, s, s); // Linterna
+            }
+        }
+
+        void Update()
+        {
+            Vector2 move = Vector2.zero, look = Vector2.zero;
+            bool run = false, crouch = false, interact = false, flash = false, pause = false;
+
+#if ENABLE_INPUT_SYSTEM
+            var kb = Keyboard.current;
+            if (kb != null)
+            {
+                if (kb.wKey.isPressed) move.y += 1;
+                if (kb.sKey.isPressed) move.y -= 1;
+                if (kb.dKey.isPressed) move.x += 1;
+                if (kb.aKey.isPressed) move.x -= 1;
+                run |= kb.leftShiftKey.isPressed;
+                crouch |= kb.leftCtrlKey.wasPressedThisFrame || kb.cKey.wasPressedThisFrame;
+                interact |= kb.eKey.wasPressedThisFrame;
+                flash |= kb.fKey.wasPressedThisFrame;
+                pause |= kb.escapeKey.wasPressedThisFrame;
+            }
+
+            var mouse = Mouse.current;
+            if (mouse != null && Cursor.lockState == CursorLockMode.Locked)
+                look += mouse.delta.ReadValue() * mouseSensitivity;
+
+            var pad = Gamepad.current;
+            if (pad != null)
+            {
+                move += pad.leftStick.ReadValue();
+                look += pad.rightStick.ReadValue() * gamepadLookSpeed * Time.deltaTime;
+                run |= pad.leftTrigger.isPressed;
+                crouch |= pad.buttonEast.wasPressedThisFrame;
+                interact |= pad.buttonSouth.wasPressedThisFrame;
+                flash |= pad.rightTrigger.wasPressedThisFrame;
+                pause |= pad.startButton.wasPressedThisFrame;
+            }
+
+            if (TouchMode) ReadTouches(ref move, ref look, ref run, ref crouch, ref interact, ref flash);
+#else
+            move = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
+            if (Cursor.lockState == CursorLockMode.Locked)
+                look = new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * 2f;
+            run = Input.GetKey(KeyCode.LeftShift);
+            crouch = Input.GetKeyDown(KeyCode.LeftControl) || Input.GetKeyDown(KeyCode.C);
+            interact = Input.GetKeyDown(KeyCode.E);
+            flash = Input.GetKeyDown(KeyCode.F);
+            pause = Input.GetKeyDown(KeyCode.Escape);
+#endif
+
+            Move = Vector2.ClampMagnitude(move, 1f);
+            Look = look;
+            RunHeld = run;
+            CrouchPressed = crouch;
+            InteractPressed = interact;
+            FlashlightPressed = flash;
+            PausePressed = pause;
+        }
+
+#if ENABLE_INPUT_SYSTEM
+        void ReadTouches(ref Vector2 move, ref Vector2 look, ref bool run, ref bool crouch, ref bool interact, ref bool flash)
+        {
+            bool moveSeen = false, lookSeen = false, runSeen = false;
+
+            foreach (var t in ETouch.activeTouches)
+            {
+                int id = t.touchId;
+                var pos = t.screenPosition;
+
+                if (t.phase == TouchPhase.Began)
+                {
+                    bool consumed = false;
+                    foreach (var b in Buttons)
+                    {
+                        if (!ButtonRect(b).Contains(pos)) continue;
+                        consumed = true;
+                        switch (b)
+                        {
+                            case TouchButton.Run: _runFinger = id; break;
+                            case TouchButton.Crouch: crouch = true; break;
+                            case TouchButton.Interact: interact = true; break;
+                            case TouchButton.Flashlight: flash = true; break;
+                        }
+                    }
+
+                    if (!consumed)
+                    {
+                        if (pos.x < Screen.width * 0.5f && _moveFinger < 0)
+                        {
+                            _moveFinger = id;
+                            JoystickOrigin = pos;
+                        }
+                        else if (pos.x >= Screen.width * 0.5f && _lookFinger < 0)
+                        {
+                            _lookFinger = id;
+                        }
+                    }
+                }
+
+                bool ended = t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled;
+
+                if (id == _moveFinger)
+                {
+                    moveSeen = !ended;
+                    var delta = Vector2.ClampMagnitude(pos - JoystickOrigin, JoystickRadius);
+                    JoystickKnob = JoystickOrigin + delta;
+                    if (!ended) move += delta / JoystickRadius;
+                }
+                else if (id == _lookFinger)
+                {
+                    lookSeen = !ended;
+                    if (!ended) look += t.delta * touchLookSensitivity;
+                }
+                else if (id == _runFinger)
+                {
+                    runSeen = !ended;
+                    if (!ended) run = true;
+                }
+            }
+
+            if (!moveSeen) _moveFinger = -1;
+            if (!lookSeen) _lookFinger = -1;
+            if (!runSeen) _runFinger = -1;
+            JoystickActive = _moveFinger >= 0;
+        }
+#endif
+    }
+}
