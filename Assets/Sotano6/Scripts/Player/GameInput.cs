@@ -30,6 +30,10 @@ namespace Sotano6.Player
         public Vector2 Look { get; private set; } // grados este frame
         public bool RunHeld { get; private set; }
         public bool CrouchPressed { get; private set; }
+        /// <summary>Agacharse mantenido: dentro de un casillero sirve para contener la respiración.</summary>
+        public bool CrouchHeld { get; private set; }
+        /// <summary>Activa o quita el modo grabar del celular (ve marcas ocultas).</summary>
+        public bool RecordPressed { get; private set; }
         public bool InteractPressed { get; private set; }
         public bool FlashlightPressed { get; private set; }
         public bool PausePressed { get; private set; }
@@ -37,8 +41,8 @@ namespace Sotano6.Player
         public bool TouchMode => forceTouchControls || Application.isMobilePlatform;
 
         // Botones táctiles (en coordenadas de pantalla con origen abajo a la izquierda).
-        public enum TouchButton { Run, Crouch, Interact, Flashlight }
-        public static readonly TouchButton[] Buttons = { TouchButton.Run, TouchButton.Crouch, TouchButton.Interact, TouchButton.Flashlight };
+        public enum TouchButton { Run, Crouch, Interact, Flashlight, Record }
+        public static readonly TouchButton[] Buttons = { TouchButton.Run, TouchButton.Crouch, TouchButton.Interact, TouchButton.Flashlight, TouchButton.Record };
 
         // Joystick visible para el HUD.
         public bool JoystickActive { get; private set; }
@@ -50,6 +54,7 @@ namespace Sotano6.Player
         int _moveFinger = -1;
         int _lookFinger = -1;
         int _runFinger = -1;
+        int _crouchFinger = -1;
 #endif
 
         void Awake()
@@ -76,6 +81,7 @@ namespace Sotano6.Player
                 case TouchButton.Interact: return new Rect(right, m, s, s);
                 case TouchButton.Run: return new Rect(right - s - m, m, s, s);
                 case TouchButton.Crouch: return new Rect(right - 2 * (s + m), m, s, s);
+                case TouchButton.Record: return new Rect(right - s - m, m * 2 + s, s, s);
                 default: return new Rect(right, m * 2 + s, s, s); // Linterna
             }
         }
@@ -83,7 +89,7 @@ namespace Sotano6.Player
         void Update()
         {
             Vector2 move = Vector2.zero, look = Vector2.zero;
-            bool run = false, crouch = false, interact = false, flash = false, pause = false;
+            bool run = false, crouch = false, interact = false, flash = false, pause = false, crouchHeld = false, record = false;
 
 #if ENABLE_INPUT_SYSTEM
             var kb = Keyboard.current;
@@ -95,6 +101,8 @@ namespace Sotano6.Player
                 if (kb.aKey.isPressed) move.x -= 1;
                 run |= kb.leftShiftKey.isPressed;
                 crouch |= kb.leftCtrlKey.wasPressedThisFrame || kb.cKey.wasPressedThisFrame;
+                crouchHeld |= kb.leftCtrlKey.isPressed || kb.cKey.isPressed;
+                record |= kb.rKey.wasPressedThisFrame;
                 interact |= kb.eKey.wasPressedThisFrame;
                 flash |= kb.fKey.wasPressedThisFrame;
                 pause |= kb.escapeKey.wasPressedThisFrame;
@@ -111,12 +119,14 @@ namespace Sotano6.Player
                 look += pad.rightStick.ReadValue() * gamepadLookSpeed * Time.deltaTime;
                 run |= pad.leftTrigger.isPressed;
                 crouch |= pad.buttonEast.wasPressedThisFrame;
+                crouchHeld |= pad.buttonEast.isPressed;
+                record |= pad.buttonNorth.wasPressedThisFrame;
                 interact |= pad.buttonSouth.wasPressedThisFrame;
                 flash |= pad.rightTrigger.wasPressedThisFrame;
                 pause |= pad.startButton.wasPressedThisFrame;
             }
 
-            if (TouchMode) ReadTouches(ref move, ref look, ref run, ref crouch, ref interact, ref flash);
+            if (TouchMode) ReadTouches(ref move, ref look, ref run, ref crouch, ref interact, ref flash, ref crouchHeld, ref record);
 #else
             move = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
             if (Cursor.lockState == CursorLockMode.Locked)
@@ -126,21 +136,25 @@ namespace Sotano6.Player
             interact = Input.GetKeyDown(KeyCode.E);
             flash = Input.GetKeyDown(KeyCode.F);
             pause = Input.GetKeyDown(KeyCode.Escape);
+            crouchHeld = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C);
+            record = Input.GetKeyDown(KeyCode.R);
 #endif
 
             Move = Vector2.ClampMagnitude(move, 1f);
             Look = look;
             RunHeld = run;
             CrouchPressed = crouch;
+            CrouchHeld = crouchHeld;
+            RecordPressed = record;
             InteractPressed = interact;
             FlashlightPressed = flash;
             PausePressed = pause;
         }
 
 #if ENABLE_INPUT_SYSTEM
-        void ReadTouches(ref Vector2 move, ref Vector2 look, ref bool run, ref bool crouch, ref bool interact, ref bool flash)
+        void ReadTouches(ref Vector2 move, ref Vector2 look, ref bool run, ref bool crouch, ref bool interact, ref bool flash, ref bool crouchHeld, ref bool record)
         {
-            bool moveSeen = false, lookSeen = false, runSeen = false;
+            bool moveSeen = false, lookSeen = false, runSeen = false, crouchSeen = false;
 
             foreach (var t in ETouch.activeTouches)
             {
@@ -157,7 +171,8 @@ namespace Sotano6.Player
                         switch (b)
                         {
                             case TouchButton.Run: _runFinger = id; break;
-                            case TouchButton.Crouch: crouch = true; break;
+                            case TouchButton.Crouch: crouch = true; _crouchFinger = id; break;
+                            case TouchButton.Record: record = true; break;
                             case TouchButton.Interact: interact = true; break;
                             case TouchButton.Flashlight: flash = true; break;
                         }
@@ -196,11 +211,17 @@ namespace Sotano6.Player
                     runSeen = !ended;
                     if (!ended) run = true;
                 }
+                else if (id == _crouchFinger)
+                {
+                    crouchSeen = !ended;
+                    if (!ended) crouchHeld = true;
+                }
             }
 
             if (!moveSeen) _moveFinger = -1;
             if (!lookSeen) _lookFinger = -1;
             if (!runSeen) _runFinger = -1;
+            if (!crouchSeen) _crouchFinger = -1;
             JoystickActive = _moveFinger >= 0;
         }
 #endif

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using Sotano6.AI;
+using Sotano6.Audio;
 using Sotano6.Gameplay;
 using Sotano6.Generation;
 using Sotano6.Player;
@@ -11,8 +12,8 @@ using UnityEngine;
 namespace Sotano6.Core
 {
     /// <summary>
-    /// Dirige la partida: arma cada piso, coloca al jugador y a los payasos, cuenta fusibles,
-    /// baja de piso y termina la partida cuando atrapan al jugador.
+    /// Dirige la partida: elige el escenario de cada piso, lo arma, coloca al jugador y a los payasos,
+    /// lleva el objetivo y la energía, baja de piso y termina la partida cuando atrapan al jugador.
     /// </summary>
     [AutoStaticsCleanup]
     public partial class GameManager : MonoBehaviour
@@ -32,28 +33,64 @@ namespace Sotano6.Core
 
         public static GameManager Instance { get; private set; }
 
-        [Header("Biomas por profundidad: -6 a -9, -10 a -19, -20 a -29, -30 en adelante")]
-        public ModuleCatalog[] biomeKits = new ModuleCatalog[4];
-
-        [Header("Payasos (si está vacío se usa Duffy provisional)")]
-        public ClownProfile[] clownProfiles;
+        [Header("Escenarios (opcional): assets con el mismo id que los de ScenarioLibrary los reemplazan")]
+        public ScenarioDefinition[] scenarioOverrides;
 
         [Header("Pruebas")]
         [Tooltip("0 = semilla al azar. Otro número = siempre los mismos pisos.")]
         public int debugSeed;
+        [Tooltip("Piso con el que empieza la partida. 5 = la casa de Fede (prólogo).")]
+        public int startDepth = MazeGenerator.FirstDepth;
         [Tooltip("Segundos de calma al empezar cada piso antes de que se muevan los payasos.")]
         public float graceSeconds = 6f;
 
         public GameState State { get; private set; } = GameState.Menu;
         public int Depth { get; private set; } = MazeGenerator.FirstDepth;
         public int BestDepth { get; private set; }
-        public int FusesCollected { get; private set; }
-        public int FusesRequired { get; private set; }
         public int RunSeed { get; private set; }
         public string CaughtBy { get; private set; }
         public PlayerController Player => _player;
         public IReadOnlyList<ClownBrain> Clowns => _clowns;
         public BuiltFloor Floor => _floor;
+        public ScenarioDefinition Scenario => _floor != null ? _floor.Scenario : null;
+        public PowerGrid Power { get; private set; }
+        public bool IsPrologue => Scenario != null && Scenario.objective == ObjectiveType.FindExit;
+
+        /// <summary>Veces que el jugador se escondió en este piso: los payasos sospechan más de los casilleros.</summary>
+        public int HidesThisFloor { get; private set; }
+        public int ObjectiveDone { get; private set; }
+        public int ObjectiveRequired { get; private set; }
+        public int CarriedBalls { get; private set; }
+
+        public string ObjectiveLabel
+        {
+            get
+            {
+                if (Scenario == null) return "";
+                switch (Scenario.objective)
+                {
+                    case ObjectiveType.Fuses: return "Fusibles";
+                    case ObjectiveType.Balls: return "Pelotas en el agujero";
+                    case ObjectiveType.Candles: return "Velas encendidas";
+                    default: return "Encuentra la salida";
+                }
+            }
+        }
+
+        public string ObjectiveHint
+        {
+            get
+            {
+                if (Scenario == null) return "";
+                switch (Scenario.objective)
+                {
+                    case ObjectiveType.Fuses: return "Encuentra los fusibles y enciende el ascensor";
+                    case ObjectiveType.Balls: return "Lleva las pelotas rojas y azules al agujero del escenario";
+                    case ObjectiveType.Candles: return "Enciende las cuatro velas del templo";
+                    default: return "Algo se mueve en la casa… busca el ropero de la entrada secreta";
+                }
+            }
+        }
 
         const string BestKey = "sotano6_best_depth";
 
@@ -61,7 +98,8 @@ namespace Sotano6.Core
         BuiltFloor _floor;
         readonly List<ClownBrain> _clowns = new List<ClownBrain>();
         Transform _clownRoot;
-        ClownProfile _fallbackClown;
+        float _apparitionTimer;
+        GameObject _apparition;
 
         void Awake()
         {
@@ -76,6 +114,9 @@ namespace Sotano6.Core
             if (GameInput.Instance == null) gameObject.AddComponent<GameInput>();
             if (GetComponent<GameUI>() == null) gameObject.AddComponent<GameUI>();
             if (GetComponent<TensionDirector>() == null) gameObject.AddComponent<TensionDirector>();
+            Power = GetComponent<PowerGrid>();
+            if (Power == null) Power = gameObject.AddComponent<PowerGrid>();
+            if (GetComponent<HorrorPostFX>() == null) gameObject.AddComponent<HorrorPostFX>();
 
             // La escena de juego no lleva luz direccional: todo es oscuro salvo lámparas y linterna.
             foreach (var l in FindObjectsByType<Light>())
@@ -87,8 +128,9 @@ namespace Sotano6.Core
 
             BestDepth = PlayerPrefs.GetInt(BestKey, MazeGenerator.FirstDepth);
 
-            // De fondo del menú se arma un piso sin payasos.
+            // De fondo del menú se arma un piso del sótano, sin payasos.
             RunSeed = Random.Range(1, int.MaxValue);
+            Depth = MazeGenerator.FirstDepth + 1;
             BuildFloor(spawnClowns: false);
             State = GameState.Menu;
             SetCursorLocked(false);
@@ -103,15 +145,17 @@ namespace Sotano6.Core
         {
             var input = GameInput.Instance;
             if (input == null) return;
-            if (input.PausePressed)
+            if (input.PausePressed && !GameUI.KeypadOpen)
             {
                 if (State == GameState.Playing) Pause(true);
                 else if (State == GameState.Paused) Pause(false);
             }
 
             // En PC, un clic vuelve a capturar el ratón si se perdió (por ejemplo tras Alt+Tab).
-            if (State == GameState.Playing && !input.TouchMode && Cursor.lockState != CursorLockMode.Locked && ClickedThisFrame())
+            if (State == GameState.Playing && !GameUI.KeypadOpen && !input.TouchMode && Cursor.lockState != CursorLockMode.Locked && ClickedThisFrame())
                 SetCursorLocked(true);
+
+            if (State == GameState.Playing && IsPrologue) UpdateApparitions();
         }
 
         static bool ClickedThisFrame()
@@ -128,12 +172,13 @@ namespace Sotano6.Core
 
         public void StartRun()
         {
-            Depth = MazeGenerator.FirstDepth;
+            Time.timeScale = 1f;
+            Depth = Mathf.Max(MazeGenerator.FirstDepth, startDepth);
             RunSeed = debugSeed != 0 ? debugSeed : Random.Range(1, int.MaxValue);
             BuildFloor(spawnClowns: true);
             State = GameState.Playing;
             SetCursorLocked(true);
-            GameUI.Toast("Encuentra los fusibles y enciende el ascensor");
+            GameUI.Toast(ObjectiveHint);
         }
 
         public void Pause(bool paused)
@@ -148,6 +193,7 @@ namespace Sotano6.Core
             Time.timeScale = 1f;
             State = GameState.Menu;
             SetCursorLocked(false);
+            Depth = MazeGenerator.FirstDepth + 1;
             BuildFloor(spawnClowns: false);
         }
 
@@ -156,13 +202,26 @@ namespace Sotano6.Core
             if (_floor != null) Destroy(_floor.Root);
             foreach (var c in _clowns) if (c != null) Destroy(c.gameObject);
             _clowns.Clear();
+            if (_apparition != null) Destroy(_apparition);
 
+            var scenario = ScenarioLibrary.For(Depth, scenarioOverrides);
             int seed = unchecked(RunSeed + Depth * 1013);
-            var layout = MazeGenerator.Generate(seed, Depth);
-            _floor = FloorBuilder.Build(layout, KitFor(Depth));
+            var layout = MazeGenerator.Generate(seed, Depth, scenario);
+            _floor = FloorBuilder.Build(layout, scenario);
 
-            FusesRequired = layout.Fuses.Count;
-            FusesCollected = 0;
+            HidesThisFloor = 0;
+            CarriedBalls = 0;
+            ObjectiveDone = 0;
+            ObjectiveRequired = scenario.objective == ObjectiveType.Candles
+                ? (layout.Arena.width > 0 ? 4 : layout.ObjectiveItems.Count)
+                : layout.ObjectiveItems.Count;
+            if (scenario.objective == ObjectiveType.FindExit) ObjectiveRequired = 0;
+            _apparitionTimer = 8f;
+
+            // Energía: empieza más baja cuanto más hondo. La casa no tiene contador.
+            int level = Mathf.Max(0, Depth - 6);
+            Power.ResetForFloor(Mathf.Clamp(0.75f - level * 0.01f, 0.45f, 0.75f), enabled: !IsPrologue);
+            Power.drainPerSecond = 0.0035f + level * 0.00008f;
 
             // El jugador mira hacia una salida de su celda.
             float yaw = 0f;
@@ -175,22 +234,24 @@ namespace Sotano6.Core
                 }
             _player.Teleport(FloorBuilder.CellCenter(layout.Spawn) + Vector3.up * 0.05f, yaw);
 
-            if (spawnClowns) SpawnClowns(layout);
+            if (spawnClowns && scenario.hasClowns) SpawnClowns(layout, scenario);
             GetComponent<TensionDirector>().ResetForFloor();
         }
 
-        void SpawnClowns(FloorLayout layout)
+        void SpawnClowns(FloorLayout layout, ScenarioDefinition scenario)
         {
-            int count = Mathf.Min(1 + (Depth - MazeGenerator.FirstDepth) / 3, 5);
+            int count = Mathf.Clamp(1 + (Depth - 6) / 3, 1, 5);
             var rng = new System.Random(layout.Seed ^ 0xC10C);
             var cells = new List<Vector2Int>(layout.ClownSpawns);
+            var ids = scenario.clowns != null && scenario.clowns.Length > 0 ? scenario.clowns : new[] { "Duffy" };
             for (int i = 0; i < count && cells.Count > 0; i++)
             {
                 int idx = rng.Next(cells.Count);
                 var cell = cells[idx];
                 cells.RemoveAt(idx);
 
-                var profile = PickProfile(rng);
+                // El primero es siempre el payaso propio del escenario (en el show, Beta).
+                var profile = ClownProfile.Get(i == 0 ? ids[0] : ids[rng.Next(ids.Length)]);
                 var go = profile.Spawn(FloorBuilder.CellCenter(cell), _clownRoot);
                 var brain = go.AddComponent<ClownBrain>();
                 brain.Init(layout, _player, profile, graceSeconds + i * 2.5f);
@@ -198,39 +259,92 @@ namespace Sotano6.Core
             }
         }
 
-        ClownProfile PickProfile(System.Random rng)
+        /// <summary>Prólogo: no hay persecución, pero algo aparece al fondo de los pasillos.</summary>
+        void UpdateApparitions()
         {
-            if (clownProfiles != null && clownProfiles.Length > 0)
-            {
-                var p = clownProfiles[rng.Next(clownProfiles.Length)];
-                if (p != null) return p;
-            }
-            if (_fallbackClown == null) _fallbackClown = ClownProfile.CreateDuffy();
-            return _fallbackClown;
+            if (_apparition != null) return;
+            _apparitionTimer -= Time.deltaTime;
+            if (_apparitionTimer > 0f) return;
+            _apparitionTimer = Random.Range(14f, 24f);
+
+            var layout = _floor.Layout;
+            var from = FloorBuilder.WorldToCell(_player.transform.position);
+            if (!layout.InBounds(from)) return;
+            var dist = layout.DistanceMap(from);
+            var options = new List<Vector2Int>();
+            for (int x = 0; x < layout.Width; x++)
+                for (int y = 0; y < layout.Height; y++)
+                    if (dist[x, y] >= 3 && dist[x, y] <= 6) options.Add(new Vector2Int(x, y));
+            if (options.Count == 0) return;
+            var cell = options[Random.Range(0, options.Count)];
+            _apparition = ClownProfile.Get("Duffy").Spawn(FloorBuilder.CellCenter(cell), _floor.Root.transform);
+            _apparition.AddComponent<Apparition>();
         }
 
-        ModuleCatalog KitFor(int depth)
+        // ---------- Objetivos ----------
+
+        public void CollectFuse()
         {
-            if (biomeKits == null || biomeKits.Length == 0) return null;
-            int band = depth < 10 ? 0 : depth < 20 ? 1 : depth < 30 ? 2 : 3;
-            band = Mathf.Min(band, biomeKits.Length - 1);
-            return biomeKits[band];
+            ObjectiveDone++;
+            Power.Add(0.2f);
+            if (ObjectiveDone >= ObjectiveRequired) PowerExit("¡El ascensor tiene energía! Vuelve y baja");
+            else GameUI.Toast($"Fusible {ObjectiveDone}/{ObjectiveRequired} (+energía)");
         }
 
-        // ---------- Eventos del juego ----------
-
-        public void CollectFuse(Fuse fuse)
+        public void CollectBall()
         {
-            FusesCollected++;
-            if (FusesCollected >= FusesRequired)
+            CarriedBalls++;
+            GameUI.Toast($"Llevas {CarriedBalls} pelota(s): llévalas al agujero del escenario");
+        }
+
+        public void DepositBalls()
+        {
+            ObjectiveDone += CarriedBalls;
+            CarriedBalls = 0;
+            // El público invisible "grita": hace ruido en el centro.
+            NoiseSystem.Emit(_floor.Hole != null ? _floor.Hole.transform.position : _player.transform.position, 20f, this);
+            if (ObjectiveDone >= ObjectiveRequired) PowerExit("¡Ganaste el juego del show! El ascensor se abrió");
+            else GameUI.Toast($"Pelotas {ObjectiveDone}/{ObjectiveRequired}");
+        }
+
+        public void LightCandle()
+        {
+            ObjectiveDone++;
+            if (ObjectiveDone >= ObjectiveRequired) PowerExit("Las velas están encendidas… el ascensor despertó");
+            else GameUI.Toast($"Vela {ObjectiveDone}/{ObjectiveRequired}");
+        }
+
+        void PowerExit(string message)
+        {
+            _floor.Elevator.SetPowered(true);
+            Power.Add(0.1f);
+            GameUI.Toast(message);
+            if (!string.IsNullOrEmpty(_floor.Layout.Code))
+                GameUI.Toast("El ascensor pide un código de 3 cifras. Graba con el celular (R) para ver marcas ocultas");
+
+            // Los payasos no son tontos: el más cercano va a vigilar el ascensor.
+            var exit = _floor.Elevator.transform.position;
+            ClownBrain nearest = null;
+            float best = float.MaxValue;
+            foreach (var c in _clowns)
             {
-                _floor.Elevator.SetPowered(true);
-                GameUI.Toast("¡El ascensor tiene energía! Vuelve y baja");
+                if (c == null || c.Current == ClownBrain.State.Chase) continue;
+                float d = (c.transform.position - exit).sqrMagnitude;
+                if (d < best) { best = d; nearest = c; }
             }
-            else
+            if (nearest != null)
             {
-                GameUI.Toast($"Fusible {FusesCollected}/{FusesRequired}");
+                nearest.Guard(exit, 25f);
+                HorrorAudio.PlayAt(HorrorAudio.Clip.Laugh, nearest.transform.position, 0.8f);
             }
+        }
+
+        public void SpawnBalloonTrap(Vector3 position)
+        {
+            if (_floor == null) return;
+            var cell = FloorBuilder.WorldToCell(position);
+            if (!_floor.Layout.InBounds(cell)) return;
+            FloorBuilder.BuildBalloonTrap(FloorBuilder.CellCenter(cell), _floor.Root.transform);
         }
 
         public void Descend()
@@ -242,7 +356,8 @@ namespace Sotano6.Core
         IEnumerator DescendRoutine()
         {
             State = GameState.Transition;
-            yield return GameUI.Fade(1f, 0.6f);
+            HorrorAudio.Play2D(HorrorAudio.Clip.Generator, 0.6f);
+            yield return GameUI.Fade(1f, 0.8f);
             Depth++;
             if (Depth > BestDepth)
             {
@@ -252,8 +367,9 @@ namespace Sotano6.Core
             }
             BuildFloor(spawnClowns: true);
             State = GameState.Playing;
-            GameUI.Toast($"Piso -{Depth}");
-            yield return GameUI.Fade(0f, 0.6f);
+            GameUI.ShowTitle($"PISO -{Depth}", Scenario.displayName);
+            GameUI.Toast(ObjectiveHint);
+            yield return GameUI.Fade(0f, 0.8f);
         }
 
         public void PlayerCaught(ClownBrain clown)
@@ -267,6 +383,7 @@ namespace Sotano6.Core
 
         public void OnPlayerHid(HidingSpot spot)
         {
+            HidesThisFloor++;
             // Si un payaso lo vio entrar hace un instante, sabe dónde está.
             foreach (var c in _clowns)
                 if (c != null && Time.time - c.LastSawPlayerTime < 0.8f)
@@ -275,15 +392,18 @@ namespace Sotano6.Core
 
         public void AlertClowns(ClownBrain source, Vector3 position, float radius)
         {
+            bool sourceChasing = source != null && source.Current == ClownBrain.State.Chase;
             foreach (var c in _clowns)
             {
                 if (c == null || c == source) continue;
-                if ((c.transform.position - source.transform.position).sqrMagnitude <= radius * radius)
-                    c.Investigate(position);
+                if ((c.transform.position - source.transform.position).sqrMagnitude > radius * radius) continue;
+                // Si otro ya lo persigue, este intenta cortarle el paso por el otro lado.
+                if (sourceChasing) c.Flank(position, source.transform.position);
+                else c.Investigate(position);
             }
         }
 
-        void SetCursorLocked(bool locked)
+        public void SetCursorLocked(bool locked)
         {
             bool touch = GameInput.Instance != null && GameInput.Instance.TouchMode;
             Cursor.lockState = locked && !touch ? CursorLockMode.Locked : CursorLockMode.None;

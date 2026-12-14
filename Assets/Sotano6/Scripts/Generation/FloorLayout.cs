@@ -90,6 +90,22 @@ namespace Sotano6.Generation
         public readonly List<Vector2Int> ClownSpawns = new List<Vector2Int>();
         public readonly List<Vector2Int> Lights = new List<Vector2Int>();
 
+        /// <summary>Celdas de los objetos del objetivo (fusibles, velas o pelotas).</summary>
+        public List<Vector2Int> ObjectiveItems => Fuses;
+
+        /// <summary>Generadores manuales: dan energía pero hacen mucho ruido.</summary>
+        public readonly List<Vector2Int> Generators = new List<Vector2Int>();
+
+        /// <summary>Trampas por celda.</summary>
+        public readonly List<(Vector2Int cell, TrapKinds kind)> Traps = new List<(Vector2Int, TrapKinds)>();
+
+        /// <summary>Gran sala central (show, templo). Ancho 0 = no hay.</summary>
+        public RectInt Arena;
+
+        /// <summary>Código de 3 cifras para el candado del ascensor. Vacío = sin candado.</summary>
+        public string Code = "";
+        public readonly List<Vector2Int> CodeMarks = new List<Vector2Int>();
+
         public FloorLayout(int width, int height, int seed, int depth)
         {
             Width = width;

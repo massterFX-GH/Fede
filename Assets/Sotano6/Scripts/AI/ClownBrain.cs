@@ -1,23 +1,32 @@
 using System.Collections.Generic;
+using Sotano6.Audio;
 using Sotano6.Core;
 using Sotano6.Gameplay;
 using Sotano6.Generation;
 using Sotano6.Player;
+using Sotano6.UI;
 using UnityEngine;
 
 namespace Sotano6.AI
 {
     /// <summary>
-    /// IA común de los payasos: patrulla, sospecha, búsqueda, persecución y pérdida.
-    /// Cada payaso cambia sus valores (y, más adelante, su regla propia) desde <see cref="ClownProfile"/>.
+    /// IA de los payasos. Estados comunes: patrulla, sospecha, búsqueda, persecución, revisar escondites,
+    /// vigilar el ascensor y emboscada. Además:
+    /// - predicen hacia dónde corres cuando te pierden de vista;
+    /// - cuando uno te persigue, los que llegan por el aviso intentan cortarte el paso por otro lado;
+    /// - abren casilleros mientras buscan, más a menudo cuanto más te escondes;
+    /// - cada uno tiene su regla propia (ver <see cref="ClownRule"/>).
     /// </summary>
     public class ClownBrain : MonoBehaviour
     {
-        public enum State { Waiting, Patrol, Suspicious, Search, Chase, GoToHiding }
+        public enum State { Waiting, Patrol, Suspicious, Search, Chase, GoToHiding, CheckLocker, Guard, Ambush }
 
         public ClownProfile profile;
         public State Current { get; private set; } = State.Waiting;
         public float LastSawPlayerTime { get; private set; } = -999f;
+
+        /// <summary>Si vio al jugador hace un instante.</summary>
+        public bool CanSeeNow => Time.time - LastSawPlayerTime < 0.2f;
 
         FloorLayout _layout;
         PlayerController _player;
@@ -25,14 +34,17 @@ namespace Sotano6.AI
         int _pathIndex;
         Vector3 _target;
         Vector3 _lastKnown;
+        Vector3 _prevSeenPos;
+        Vector3 _playerVel;
         float _stateTimer;
         float _repathTimer;
         float _waitUntil;
         int _searchHops;
-        HidingSpot _hidingTarget;
-        Vector3 _desired;
-
-        const float EyeHeight = 1.8f;
+        HidingSpot _spotTarget;
+        float _ruleTimer;
+        float _unseenByPlayer;
+        float _stepTimer;
+        AudioSource _voice;
 
         public void Init(FloorLayout layout, PlayerController player, ClownProfile clownProfile, float waitSeconds)
         {
@@ -41,11 +53,14 @@ namespace Sotano6.AI
             profile = clownProfile;
             _waitUntil = Time.time + waitSeconds;
             Current = State.Waiting;
-            _desired = transform.forward;
+            _ruleTimer = Random.Range(15f, 30f);
+            _voice = HorrorAudio.Make3DSource(gameObject, 22f);
         }
 
         void OnEnable() => NoiseSystem.OnNoise += HandleNoise;
         void OnDisable() => NoiseSystem.OnNoise -= HandleNoise;
+
+        float SpeedMul => GameManager.Instance != null && GameManager.Instance.Power != null && GameManager.Instance.Power.Blackout ? 1.15f : 1f;
 
         void Update()
         {
@@ -61,21 +76,37 @@ namespace Sotano6.AI
             bool sees = CanSeePlayer();
             if (sees)
             {
-                if (Current != State.Chase) gm.AlertClowns(this, _player.transform.position, profile.alertRadius);
+                var pos = _player.transform.position;
+                float dt = Mathf.Max(Time.deltaTime, 0.001f);
+                if (Time.time - LastSawPlayerTime < 0.3f)
+                    _playerVel = Vector3.Lerp(_playerVel, (pos - _prevSeenPos) / dt, 0.2f);
+                _prevSeenPos = pos;
+
+                if (Current != State.Chase && Current != State.GoToHiding)
+                {
+                    HorrorAudio.PlayOn(_voice, HorrorAudio.Clip.Laugh, 1f);
+                    float radius = profile.rule == ClownRule.Summon ? 999f : profile.alertRadius;
+                    gm.AlertClowns(this, pos, radius);
+                }
                 LastSawPlayerTime = Time.time;
-                _lastKnown = _player.transform.position;
-                if (Current != State.GoToHiding) SetState(State.Chase);
+                _lastKnown = pos;
+                if (Current != State.GoToHiding && Current != State.CheckLocker) SetState(State.Chase);
             }
 
             switch (Current)
             {
                 case State.Patrol: TickPatrol(); break;
-                case State.Suspicious: TickTravel(profile.investigateSpeed, onArrive: () => StartSearch(_target)); break;
+                case State.Suspicious: if (FollowPath(profile.investigateSpeed)) StartSearch(_target); break;
                 case State.Search: TickSearch(); break;
                 case State.Chase: TickChase(sees); break;
-                case State.GoToHiding: TickGoToHiding(); break;
+                case State.GoToHiding: TickSpot(alwaysCatch: true); break;
+                case State.CheckLocker: TickSpot(alwaysCatch: false); break;
+                case State.Guard: TickGuard(); break;
+                case State.Ambush: TickAmbush(); break;
             }
 
+            TickRule();
+            TickFootsteps();
             TryCatch();
         }
 
@@ -100,28 +131,59 @@ namespace Sotano6.AI
             if (FollowPath(profile.patrolSpeed)) PathTo(FloorBuilder.CellCenter(GridPath.RandomCell(_layout)));
         }
 
-        /// <summary>Si vio al jugador en el último frame.</summary>
-        public bool CanSeeNow => Time.time - LastSawPlayerTime < 0.2f;
+        /// <summary>Oyó o le avisaron de algo: va a mirar.</summary>
+        public void Investigate(Vector3 point)
+        {
+            if (Current == State.Chase || Current == State.GoToHiding || Current == State.CheckLocker || Current == State.Waiting) return;
+            SetState(State.Suspicious);
+            PathTo(point);
+        }
+
+        /// <summary>
+        /// Otro payaso persigue al jugador: este intenta cortarle el paso llegando por el lado contrario.
+        /// </summary>
+        public void Flank(Vector3 playerPos, Vector3 chaserPos)
+        {
+            if (Current == State.Chase || Current == State.GoToHiding || Current == State.CheckLocker || Current == State.Waiting) return;
+            var pc = FloorBuilder.WorldToCell(playerPos);
+            var fromChaser = _layout.DistanceMap(FloorBuilder.WorldToCell(chaserPos));
+            var best = pc;
+            int bestScore = int.MinValue;
+            for (int dx = -2; dx <= 2; dx++)
+                for (int dy = -2; dy <= 2; dy++)
+                {
+                    var c = pc + new Vector2Int(dx, dy);
+                    if (!_layout.InBounds(c) || fromChaser[c.x, c.y] < 0) continue;
+                    int score = fromChaser[c.x, c.y] - (Mathf.Abs(dx) + Mathf.Abs(dy));
+                    if (score > bestScore) { bestScore = score; best = c; }
+                }
+            SetState(State.Suspicious);
+            PathTo(FloorBuilder.CellCenter(best));
+        }
 
         /// <summary>El director lo saca de una persecución para dar un respiro.</summary>
         public void ForceInvestigate(Vector3 point)
         {
-            if (Current == State.GoToHiding) return;
+            if (Current == State.GoToHiding || Current == State.CheckLocker) return;
             SetState(State.Suspicious);
             PathTo(point);
         }
 
-        /// <summary>Oyó o le avisaron de algo: va a mirar.</summary>
-        public void Investigate(Vector3 point)
+        /// <summary>Se queda vigilando un punto (por ejemplo, el ascensor cuando ya tiene energía).</summary>
+        public void Guard(Vector3 point, float seconds)
         {
-            if (Current == State.Chase || Current == State.GoToHiding || Current == State.Waiting) return;
-            SetState(State.Suspicious);
+            if (Current == State.Chase || Current == State.GoToHiding || Current == State.CheckLocker) return;
+            SetState(State.Guard);
+            _stateTimer = -seconds;
             PathTo(point);
         }
 
-        void TickTravel(float speed, System.Action onArrive)
+        void TickGuard()
         {
-            if (FollowPath(speed)) onArrive();
+            _stateTimer += Time.deltaTime;
+            if (FollowPath(profile.investigateSpeed))
+                transform.Rotate(0f, 40f * Time.deltaTime, 0f); // mira alrededor
+            if (_stateTimer >= 0f) StartPatrol();
         }
 
         void StartSearch(Vector3 around)
@@ -135,8 +197,7 @@ namespace Sotano6.AI
         void NextSearchHop()
         {
             var c = FloorBuilder.WorldToCell(_lastKnown);
-            // Revisa celdas vecinas a la última posición conocida.
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 6; i++)
             {
                 var candidate = c + new Vector2Int(Random.Range(-2, 3), Random.Range(-2, 3));
                 if (!_layout.InBounds(candidate)) continue;
@@ -149,9 +210,36 @@ namespace Sotano6.AI
         void TickSearch()
         {
             if (!FollowPath(profile.investigateSpeed)) return;
+
+            // Al llegar a cada punto puede abrir un escondite cercano.
+            var gm = GameManager.Instance;
+            float chance = Mathf.Min(0.8f, profile.lockerCheckChance + 0.1f * gm.HidesThisFloor);
+            if (Random.value < chance)
+            {
+                var spot = NearestHidingSpot(8f);
+                if (spot != null)
+                {
+                    CheckLocker(spot);
+                    return;
+                }
+            }
+
             _searchHops--;
             if (_searchHops <= 0) StartPatrol();
             else NextSearchHop();
+        }
+
+        HidingSpot NearestHidingSpot(float maxDistance)
+        {
+            HidingSpot best = null;
+            float bestD = maxDistance * maxDistance;
+            foreach (var s in GameManager.Instance.Floor.HidingSpots)
+            {
+                if (s == null) continue;
+                float d = (s.viewPoint.position - transform.position).sqrMagnitude;
+                if (d < bestD) { bestD = d; best = s; }
+            }
+            return best;
         }
 
         void TickChase(bool sees)
@@ -161,46 +249,148 @@ namespace Sotano6.AI
 
             if (_stateTimer > profile.loseSightTime)
             {
-                StartSearch(_lastKnown);
+                // Lo perdió: busca donde cree que fue, no donde lo vio.
+                var predicted = _lastKnown + Vector3.ClampMagnitude(_playerVel, 6f) * profile.predictionSeconds;
+                var cell = FloorBuilder.WorldToCell(predicted);
+                if (!_layout.InBounds(cell)) predicted = _lastKnown;
+                StartSearch(predicted);
                 return;
             }
 
+            float speed = profile.chaseSpeed * SpeedMul;
             var flatDist = Flat(_player.transform.position - transform.position).magnitude;
             if (sees && flatDist < 7f)
             {
-                // Cerca y a la vista: va directo.
-                Steer(Flat(_player.transform.position - transform.position).normalized, profile.chaseSpeed);
+                Steer(Flat(_player.transform.position - transform.position).normalized, speed);
                 return;
             }
 
             _repathTimer -= Time.deltaTime;
             if (_repathTimer <= 0f)
             {
-                PathTo(_lastKnown);
+                var aim = _lastKnown + Vector3.ClampMagnitude(_playerVel, 6f) * Mathf.Min(_stateTimer, profile.predictionSeconds);
+                if (!_layout.InBounds(FloorBuilder.WorldToCell(aim))) aim = _lastKnown;
+                PathTo(aim);
                 _repathTimer = 0.4f;
             }
-            FollowPath(profile.chaseSpeed);
+            FollowPath(speed);
         }
 
         /// <summary>Vio al jugador meterse en el escondite: va a sacarlo.</summary>
         public void GoCheckHidingSpot(HidingSpot spot)
         {
-            _hidingTarget = spot;
+            _spotTarget = spot;
             SetState(State.GoToHiding);
-            PathTo(spot.viewPoint.position);
+            PathTo(spot.viewPoint.position + spot.viewPoint.forward * 0.8f);
         }
 
-        void TickGoToHiding()
+        /// <summary>Va a abrir un escondite por si acaso.</summary>
+        public void CheckLocker(HidingSpot spot)
         {
-            if (_hidingTarget == null || !_player.IsHidden || _player.HiddenIn != _hidingTarget)
+            if (Current == State.GoToHiding) return;
+            _spotTarget = spot;
+            SetState(State.CheckLocker);
+            PathTo(spot.viewPoint.position + spot.viewPoint.forward * 0.8f);
+        }
+
+        /// <summary>Payaso que va hacia el casillero donde está escondido el jugador (para el aviso en pantalla).</summary>
+        public bool IsComingFor(HidingSpot spot) =>
+            spot != null && _spotTarget == spot && (Current == State.GoToHiding || Current == State.CheckLocker);
+
+        void TickSpot(bool alwaysCatch)
+        {
+            if (_spotTarget == null)
             {
-                StartSearch(_lastKnown);
+                StartSearch(transform.position);
                 return;
             }
-            if (FollowPath(profile.chaseSpeed) ||
-                Flat(_hidingTarget.viewPoint.position - transform.position).magnitude < 1.4f)
+
+            if (_stateTimer <= 0f)
+            {
+                bool arrived = FollowPath(alwaysCatch ? profile.chaseSpeed : profile.investigateSpeed) ||
+                               Flat(_spotTarget.viewPoint.position - transform.position).magnitude < 1.4f;
+                if (!arrived) return;
+                _stateTimer = 0.0001f; // empieza a "abrir"
+                transform.rotation = Quaternion.LookRotation(Flat(_spotTarget.viewPoint.position - transform.position));
+                return;
+            }
+
+            // Tarda un momento en abrir: el jugador lo ve venir por la rendija.
+            _stateTimer += Time.deltaTime;
+            if (_stateTimer < 1.3f) return;
+
+            bool playerInside = _player.IsHidden && _player.HiddenIn == _spotTarget;
+            if (playerInside && (alwaysCatch || !_player.HoldingBreath))
             {
                 GameManager.Instance.PlayerCaught(this);
+                return;
+            }
+
+            _spotTarget = null;
+            StartSearch(transform.position);
+        }
+
+        void TickAmbush()
+        {
+            _stateTimer += Time.deltaTime;
+            transform.Rotate(0f, 25f * Mathf.Sin(Time.time) * Time.deltaTime, 0f);
+            if (_stateTimer > 15f) StartPatrol();
+        }
+
+        // ---------- Reglas propias ----------
+
+        void TickRule()
+        {
+            _ruleTimer -= Time.deltaTime;
+            switch (profile.rule)
+            {
+                case ClownRule.Mimic:
+                    if (Current == State.Patrol && _ruleTimer <= 0f)
+                    {
+                        _ruleTimer = Random.Range(25f, 40f);
+                        var who = new[] { "Ian", "Óscar", "Boom", "Iván" }[Random.Range(0, 4)];
+                        HorrorAudio.PlayOn(_voice, HorrorAudio.Clip.Mimic, 1f);
+                        GameUI.Toast($"«¡Fede! ¡Por acá!»  …suena como {who}");
+                        SetState(State.Ambush);
+                    }
+                    break;
+
+                case ClownRule.Teleport:
+                    if (IsVisibleToPlayer()) _unseenByPlayer = 0f;
+                    else _unseenByPlayer += Time.deltaTime;
+                    if ((Current == State.Patrol || Current == State.Search) && _unseenByPlayer > 12f &&
+                        Flat(_player.transform.position - transform.position).magnitude > 16f)
+                    {
+                        _unseenByPlayer = 0f;
+                        TeleportNearPlayer();
+                    }
+                    break;
+
+                case ClownRule.Balloons:
+                    if (Current == State.Patrol && _ruleTimer <= 0f)
+                    {
+                        _ruleTimer = 18f;
+                        GameManager.Instance.SpawnBalloonTrap(transform.position);
+                    }
+                    break;
+            }
+        }
+
+        void TeleportNearPlayer()
+        {
+            var pc = FloorBuilder.WorldToCell(_player.transform.position);
+            for (int i = 0; i < 12; i++)
+            {
+                var c = pc + new Vector2Int(Random.Range(-5, 6), Random.Range(-5, 6));
+                if (!_layout.InBounds(c)) continue;
+                int manhattan = Mathf.Abs(c.x - pc.x) + Mathf.Abs(c.y - pc.y);
+                if (manhattan < 3) continue;
+                var pos = FloorBuilder.CellCenter(c);
+                if (PlayerCouldSee(pos + Vector3.up * 1.5f)) continue;
+                transform.position = pos;
+                HorrorAudio.PlayOn(_voice, HorrorAudio.Clip.Laugh, 0.7f);
+                StartSearch(pos);
+                return;
             }
         }
 
@@ -210,7 +400,7 @@ namespace Sotano6.AI
         {
             if (_player == null || _player.IsHidden) return false;
 
-            var eye = transform.position + Vector3.up * EyeHeight;
+            var eye = transform.position + Vector3.up * profile.eyeHeight * profile.scale;
             var head = _player.HeadPosition;
             var toPlayer = head - eye;
             float dist = toPlayer.magnitude;
@@ -228,10 +418,27 @@ namespace Sotano6.AI
             return false;
         }
 
+        bool IsVisibleToPlayer() => PlayerCouldSee(transform.position + Vector3.up * profile.eyeHeight * profile.scale * 0.8f);
+
+        bool PlayerCouldSee(Vector3 point)
+        {
+            if (_player == null || _player.Cam == null) return false;
+            var cam = _player.Cam.transform;
+            var to = point - cam.position;
+            if (to.magnitude > 30f || Vector3.Angle(cam.forward, to) > 45f) return false;
+            return !Physics.Raycast(cam.position, to.normalized, to.magnitude - 0.3f, ~0, QueryTriggerInteraction.Ignore);
+        }
+
         void HandleNoise(Vector3 pos, float radius, object source)
         {
             if (_layout == null) return;
             if (Flat(pos - transform.position).magnitude > radius) return;
+            // Un jadeo dentro de un casillero delata el escondite.
+            if (source is HidingSpot spot)
+            {
+                CheckLocker(spot);
+                return;
+            }
             Investigate(pos);
         }
 
@@ -239,8 +446,18 @@ namespace Sotano6.AI
         {
             if (_player.IsHidden) return;
             var d = _player.transform.position - transform.position;
-            if (Mathf.Abs(d.y) < 1.5f && Flat(d).magnitude < profile.catchDistance)
+            if (Mathf.Abs(d.y) < 1.5f && Flat(d).magnitude < profile.catchDistance * profile.scale)
                 GameManager.Instance.PlayerCaught(this);
+        }
+
+        void TickFootsteps()
+        {
+            bool moving = Current == State.Chase || Current == State.Patrol || Current == State.Search || Current == State.Suspicious;
+            if (!moving) return;
+            _stepTimer -= Time.deltaTime;
+            if (_stepTimer > 0f) return;
+            _stepTimer = Current == State.Chase ? 0.32f : 0.6f;
+            HorrorAudio.PlayOn(_voice, HorrorAudio.Clip.Step, Current == State.Chase ? 0.9f : 0.5f);
         }
 
         // ---------- Movimiento ----------
@@ -269,18 +486,17 @@ namespace Sotano6.AI
                 return false;
             }
 
-            Steer(to.normalized, speed);
+            Steer(to.normalized, speed * SpeedMul);
             return false;
         }
 
         /// <summary>
-        /// Gira con velocidad limitada y avanza más lento cuanto más tiene que girar.
-        /// Así los payasos son rápidos en línea recta y lentos en las esquinas (la regla de Duffy, exagerada en su perfil).
+        /// Gira con velocidad limitada y avanza más lento cuanto más tiene que girar:
+        /// rápido en línea recta, lento en las esquinas.
         /// </summary>
         void Steer(Vector3 dir, float speed)
         {
             if (dir.sqrMagnitude < 0.0001f) return;
-            _desired = dir;
             var targetRot = Quaternion.LookRotation(dir);
             transform.rotation = Quaternion.RotateTowards(transform.rotation, targetRot, profile.turnSpeed * Time.deltaTime);
             float alignment = Mathf.Clamp01(Vector3.Dot(transform.forward, dir));

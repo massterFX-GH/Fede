@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using Sotano6.AI;
 using Sotano6.Core;
@@ -23,6 +24,13 @@ namespace Sotano6.UI
         float _fade;
         float _jumpscareUntil;
         string _jumpscareName;
+        string _titleText, _subtitleText;
+        float _titleUntil;
+        Action<string> _keypadCallback;
+        string _keypadEntry = "";
+
+        /// <summary>El teclado del ascensor está abierto (el jugador no se mueve).</summary>
+        public static bool KeypadOpen => _instance != null && _instance._keypadCallback != null;
 
         const float RefHeight = 720f;
 
@@ -37,6 +45,33 @@ namespace Sotano6.UI
             if (_instance == null) return;
             _instance._toast = text;
             _instance._toastUntil = Time.unscaledTime + 3f;
+        }
+
+        /// <summary>Título grande al entrar en un piso nuevo.</summary>
+        public static void ShowTitle(string title, string subtitle)
+        {
+            if (_instance == null) return;
+            _instance._titleText = title;
+            _instance._subtitleText = subtitle;
+            _instance._titleUntil = Time.unscaledTime + 3.5f;
+        }
+
+        /// <summary>Abre el teclado del código de 3 cifras.</summary>
+        public static void OpenKeypad(Action<string> onSubmit)
+        {
+            if (_instance == null) return;
+            _instance._keypadCallback = onSubmit;
+            _instance._keypadEntry = "";
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
+        static void CloseKeypad()
+        {
+            if (_instance == null) return;
+            _instance._keypadCallback = null;
+            var gm = GameManager.Instance;
+            if (gm != null && gm.State == GameManager.GameState.Playing) gm.SetCursorLocked(true);
         }
 
         public static IEnumerator Fade(float target, float seconds)
@@ -108,6 +143,59 @@ namespace Sotano6.UI
             }
 
             if (_fade > 0.001f) Fill(new Rect(0, 0, w, h), new Color(0, 0, 0, _fade));
+            if (Time.unscaledTime < _titleUntil && gm.State != GameManager.GameState.Menu)
+            {
+                float a = Mathf.Clamp01((_titleUntil - Time.unscaledTime) / 1f);
+                var prev = GUI.color;
+                GUI.color = new Color(1, 1, 1, a);
+                GUI.Label(new Rect(0, h * 0.3f, w, 80), _titleText, _big);
+                GUI.Label(new Rect(0, h * 0.3f + 70, w, 40), _subtitleText, _center);
+                GUI.color = prev;
+            }
+            if (KeypadOpen && gm.State == GameManager.GameState.Playing) DrawKeypad(w, h);
+        }
+
+        void DrawKeypad(float w, float h)
+        {
+            Fill(new Rect(0, 0, w, h), new Color(0, 0, 0, 0.6f));
+            float bw = 90, gap = 12, pw = bw * 3 + gap * 4;
+            float x0 = w / 2 - pw / 2, y0 = h * 0.18f;
+            Fill(new Rect(x0, y0, pw, 520), new Color(0.08f, 0.09f, 0.08f, 0.95f));
+            GUI.Label(new Rect(x0, y0 + 10, pw, 40), "CÓDIGO DEL ASCENSOR", _center);
+            string shown = _keypadEntry.PadRight(3, '_');
+            GUI.Label(new Rect(x0, y0 + 50, pw, 60), string.Join(" ", shown.ToCharArray()), _big);
+
+            void Press(string k)
+            {
+                if (k == "X") { CloseKeypad(); return; }
+                if (k == "<") { if (_keypadEntry.Length > 0) _keypadEntry = _keypadEntry.Substring(0, _keypadEntry.Length - 1); return; }
+                if (_keypadEntry.Length >= 3) return;
+                _keypadEntry += k;
+                if (_keypadEntry.Length == 3)
+                {
+                    var cb = _keypadCallback;
+                    var code = _keypadEntry;
+                    CloseKeypad();
+                    cb?.Invoke(code);
+                }
+            }
+
+            string[] keys = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "<", "0", "X" };
+            for (int i = 0; i < keys.Length; i++)
+            {
+                var r = new Rect(x0 + gap + (i % 3) * (bw + gap), y0 + 125 + (i / 3) * (bw * 0.8f + gap), bw, bw * 0.8f);
+                if (GUI.Button(r, keys[i] == "X" ? "Salir" : keys[i] == "<" ? "Borrar" : keys[i], _button)) Press(keys[i]);
+            }
+
+            // También con el teclado físico.
+            var e = Event.current;
+            if (e.type == EventType.KeyDown)
+            {
+                if (e.keyCode >= KeyCode.Alpha0 && e.keyCode <= KeyCode.Alpha9) { Press(((int)(e.keyCode - KeyCode.Alpha0)).ToString()); e.Use(); }
+                else if (e.keyCode >= KeyCode.Keypad0 && e.keyCode <= KeyCode.Keypad9) { Press(((int)(e.keyCode - KeyCode.Keypad0)).ToString()); e.Use(); }
+                else if (e.keyCode == KeyCode.Backspace) { Press("<"); e.Use(); }
+                else if (e.keyCode == KeyCode.Escape) { Press("X"); e.Use(); }
+            }
         }
 
         void DrawMenu(GameManager gm, float w, float h)
@@ -120,15 +208,49 @@ namespace Sotano6.UI
 
             bool touch = GameInput.Instance != null && GameInput.Instance.TouchMode;
             string help = touch
-                ? "Izquierda: moverse · Derecha: mirar · Botones: correr, agacharse, usar, linterna"
-                : "WASD moverse · Ratón mirar · Shift correr · Ctrl agacharse · E usar/esconderse · F linterna · Esc pausa";
+                ? "Izquierda: moverse · Derecha: mirar · Botones: correr, agacharse, usar, luz, grabar"
+                : "WASD moverse · Ratón mirar · Shift correr · Ctrl agacharse (en el casillero: contener la respiración) · E usar · F linterna · R grabar · Esc pausa";
             GUI.Label(new Rect(0, h - 70, w, 40), help, _small);
         }
 
         void DrawHud(GameManager gm, PlayerController player, GameInput input, float w, float h)
         {
-            GUI.Label(new Rect(24, 18, 400, 36), $"PISO -{gm.Depth}", _label);
-            GUI.Label(new Rect(24, 52, 400, 36), $"Fusibles {gm.FusesCollected}/{gm.FusesRequired}", _label);
+            // Borde rojo cuando un payaso está cerca.
+            float danger = Sotano6.Core.HorrorPostFX.Danger;
+            if (danger > 0.05f && player != null && !player.IsHidden)
+            {
+                float pulse = danger * (0.25f + 0.1f * Mathf.Sin(Time.time * Mathf.Lerp(4f, 14f, danger)));
+                var red = new Color(0.5f, 0f, 0f, pulse);
+                float edge = 60 + 60 * danger;
+                Fill(new Rect(0, 0, w, edge * 0.6f), red);
+                Fill(new Rect(0, h - edge * 0.6f, w, edge * 0.6f), red);
+                Fill(new Rect(0, 0, edge, h), red);
+                Fill(new Rect(w - edge, 0, edge, h), red);
+            }
+
+            // Modo grabar: tinte verde de visión nocturna y REC.
+            if (player != null && player.Recording)
+            {
+                Fill(new Rect(0, 0, w, h), new Color(0.1f, 0.6f, 0.15f, 0.12f));
+                if (Mathf.Repeat(Time.unscaledTime, 1f) < 0.6f) Fill(new Rect(w - 150, 26, 16, 16), Color.red);
+                GUI.Label(new Rect(w - 126, 18, 120, 36), "REC", _label);
+            }
+
+            bool prologue = gm.IsPrologue;
+            GUI.Label(new Rect(24, 18, 600, 36), prologue ? "CASA DE FEDE" : $"PISO -{gm.Depth} · {(gm.Scenario != null ? gm.Scenario.displayName : "")}", _label);
+            string objective = prologue ? gm.ObjectiveLabel : $"{gm.ObjectiveLabel} {gm.ObjectiveDone}/{gm.ObjectiveRequired}";
+            if (gm.CarriedBalls > 0) objective += $"   (llevas {gm.CarriedBalls})";
+            GUI.Label(new Rect(24, 52, 700, 36), objective, _label);
+            if (gm.Floor != null && gm.Floor.Elevator != null && gm.Floor.Elevator.Powered && !string.IsNullOrEmpty(gm.Floor.Elevator.Code) && !gm.Floor.Elevator.CodeAccepted)
+                GUI.Label(new Rect(24, 86, 700, 30), "El ascensor pide un código: graba (R) para ver las cifras ocultas", new GUIStyle(_small) { alignment = TextAnchor.MiddleLeft });
+
+            if (gm.Power != null && gm.Power.Enabled)
+            {
+                float e = gm.Power.Energy;
+                var col = e < 0.2f ? new Color(1f, 0.2f, 0.15f) : new Color(1f, 0.85f, 0.25f);
+                if (e < 0.2f && Mathf.Repeat(Time.time, 0.8f) < 0.3f) col.a = 0.3f;
+                Bar(new Rect(w - 230, h - 50, 180, 14), e, col, "Energía");
+            }
 
             if (player != null)
             {
@@ -150,6 +272,16 @@ namespace Sotano6.UI
                 else
                 {
                     GUI.Label(new Rect(0, h - 120, w, 36), (input != null && input.TouchMode ? "Usar" : "[E]") + " para salir", _center);
+                    Bar(new Rect(w / 2 - 90, h - 160, 180, 14), player.Breath, new Color(0.6f, 0.85f, 1f), player.HoldingBreath ? "Conteniendo…" : "Aire");
+
+                    bool threat = false;
+                    foreach (var c in gm.Clowns)
+                        if (c != null && player.HiddenIn != null && c.IsComingFor(player.HiddenIn)) threat = true;
+                    if (threat && !player.HoldingBreath)
+                    {
+                        string key = input != null && input.TouchMode ? "Mantén AGACHAR" : "Mantén [Ctrl]";
+                        GUI.Label(new Rect(0, h * 0.2f, w, 60), $"¡Contén la respiración! {key}", _big);
+                    }
                 }
             }
 
@@ -212,6 +344,7 @@ namespace Sotano6.UI
                 string label = b == GameInput.TouchButton.Run ? "Correr"
                     : b == GameInput.TouchButton.Crouch ? (player != null && player.IsCrouching ? "Pararse" : "Agachar")
                     : b == GameInput.TouchButton.Interact ? "Usar"
+                    : b == GameInput.TouchButton.Record ? (player != null && player.Recording ? "● REC" : "Grabar")
                     : "Luz";
                 var style = new GUIStyle(_center) { fontSize = Mathf.RoundToInt(r.height * 0.2f) };
                 GUI.Label(gui, label, style);

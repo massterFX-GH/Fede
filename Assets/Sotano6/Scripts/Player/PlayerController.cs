@@ -1,13 +1,15 @@
 using Sotano6.AI;
+using Sotano6.Audio;
 using Sotano6.Core;
 using Sotano6.Gameplay;
+using Sotano6.UI;
 using UnityEngine;
 
 namespace Sotano6.Player
 {
     /// <summary>
     /// Fede en primera persona: caminar, correr con estamina, agacharse, linterna del celular con batería,
-    /// usar objetos y esconderse.
+    /// modo grabar (ve marcas ocultas), usar objetos, esconderse y contener la respiración.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     public class PlayerController : MonoBehaviour
@@ -27,6 +29,12 @@ namespace Sotano6.Player
         [Header("Celular (0-1)")]
         public float batteryDrain = 0.006f;
         public float batteryRegen = 0.002f;
+        [Tooltip("El modo grabar gasta la batería este número de veces más rápido.")]
+        public float recordDrainMultiplier = 3f;
+
+        [Header("Respiración (dentro del casillero)")]
+        public float breathDrain = 0.25f;
+        public float breathRegen = 0.2f;
 
         [Header("Usar")]
         public float interactRange = 2.4f;
@@ -41,6 +49,9 @@ namespace Sotano6.Player
         public float Battery { get; private set; } = 1f;
         public bool IsCrouching { get; private set; }
         public bool IsRunning { get; private set; }
+        public bool Recording { get; private set; }
+        public bool HoldingBreath { get; private set; }
+        public float Breath { get; private set; } = 1f;
         public bool IsHidden => _hiddenIn != null;
         public bool FlashlightOn => Flashlight != null && Flashlight.enabled;
         public Interactable Focus { get; private set; }
@@ -58,6 +69,8 @@ namespace Sotano6.Player
         Vector3 _posBeforeHide;
         float _standHeight = 1.75f;
         float _crouchHeight = 1.05f;
+        float _breathCooldown;
+        float _pantTimer;
 
         void Awake()
         {
@@ -108,17 +121,25 @@ namespace Sotano6.Player
             _pivot.localRotation = Quaternion.identity;
             _verticalVelocity = 0f;
             Stamina = 1f;
+            Breath = 1f;
+            HoldingBreath = false;
         }
 
         void Update()
         {
             var gm = GameManager.Instance;
-            if (gm == null || gm.State != GameManager.GameState.Playing) return;
+            if (gm == null || gm.State != GameManager.GameState.Playing || GameUI.KeypadOpen) return;
             var input = GameInput.Instance;
             if (input == null) return;
 
             if (input.FlashlightPressed && Battery > 0.02f) Flashlight.enabled = !Flashlight.enabled;
+            if (input.RecordPressed && Battery > 0.02f)
+            {
+                Recording = !Recording;
+                GameUI.Toast(Recording ? "● REC: la cámara del celular ve marcas ocultas" : "Grabación detenida");
+            }
             UpdateBattery();
+            UpdateBreath(input);
 
             if (IsHidden)
             {
@@ -178,8 +199,44 @@ namespace Sotano6.Player
                 if (_noiseTimer <= 0f)
                 {
                     NoiseSystem.Emit(transform.position, IsRunning ? runNoise : walkNoise, this);
+                    HorrorAudio.PlayAt(HorrorAudio.Clip.Step, transform.position, IsRunning ? 0.35f : 0.18f, 10f);
                     _noiseTimer = IsRunning ? 0.35f : 0.6f;
                 }
+            }
+
+            // Jadeo: sin aliento, Fede respira fuerte y se le oye.
+            if (Stamina < 0.2f)
+            {
+                _pantTimer -= Time.deltaTime;
+                if (_pantTimer <= 0f)
+                {
+                    _pantTimer = 1.2f;
+                    NoiseSystem.Emit(transform.position, 5f, this);
+                }
+            }
+        }
+
+        void UpdateBreath(GameInput input)
+        {
+            _breathCooldown -= Time.deltaTime;
+            bool wants = IsHidden && input.CrouchHeld && _breathCooldown <= 0f;
+            if (wants && Breath > 0f)
+            {
+                HoldingBreath = true;
+                Breath = Mathf.Max(0f, Breath - breathDrain * Time.deltaTime);
+                if (Breath <= 0f)
+                {
+                    // Se acabó el aire: bocanada que se oye desde fuera del casillero.
+                    HoldingBreath = false;
+                    _breathCooldown = 2.5f;
+                    NoiseSystem.Emit(transform.position, 8f, _hiddenIn);
+                    GameUI.Toast("¡Te quedaste sin aire!");
+                }
+            }
+            else
+            {
+                HoldingBreath = false;
+                Breath = Mathf.Min(1f, Breath + breathRegen * Time.deltaTime);
             }
         }
 
@@ -196,6 +253,15 @@ namespace Sotano6.Player
 
         void UpdateBattery()
         {
+            if (Recording)
+            {
+                Battery = Mathf.Max(0f, Battery - batteryDrain * recordDrainMultiplier * Time.deltaTime);
+                if (Battery <= 0f)
+                {
+                    Recording = false;
+                    GameUI.Toast("Batería agotada");
+                }
+            }
             if (FlashlightOn)
             {
                 Battery = Mathf.Max(0f, Battery - batteryDrain * Time.deltaTime);
@@ -203,7 +269,7 @@ namespace Sotano6.Player
                 Flashlight.intensity = Battery < 0.15f && Random.value < 0.08f ? 0.4f : 3.2f;
                 if (Battery <= 0f) Flashlight.enabled = false;
             }
-            else
+            else if (!Recording)
             {
                 Battery = Mathf.Min(1f, Battery + batteryRegen * Time.deltaTime);
             }
@@ -238,6 +304,7 @@ namespace Sotano6.Player
             if (_hiddenIn == null) return;
             var spot = _hiddenIn;
             _hiddenIn = null;
+            HoldingBreath = false;
             Cam.transform.SetParent(_pivot, false);
             Cam.transform.localPosition = Vector3.zero;
             Cam.transform.localRotation = Quaternion.identity;
