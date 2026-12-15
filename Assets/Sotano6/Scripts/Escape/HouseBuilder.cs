@@ -25,19 +25,20 @@ namespace Sotano6.Escape
         public static ScenarioDefinition ScenarioFor(HouseArea area)
         {
             if (Scenarios.TryGetValue(area.Id, out var s) && s != null) return s;
+            s = ScenarioLibrary.For(DepthOf(area.ScenarioId), null).Clone();
+            s.displayName = "Casa de Fede · " + area.Name;
             if (area.OpenSky)
             {
-                s = ScenarioLibrary.For(12, null).Clone(); // túneles: ladrillo y tierra
-                s.displayName = "Patio de la casa de Fede";
                 s.lamp = new Color(0.6f, 0.7f, 1f);
                 s.fog = new Color(0.02f, 0.025f, 0.04f);
                 s.fogDensity = 0.04f;
                 s.ambient = new Color(0.07f, 0.08f, 0.11f); // luz de luna
             }
-            else
+            else if (area.Id == HouseArea.Bunker)
             {
-                s = ScenarioLibrary.For(ScenarioLibrary.PrologueDepth, null).Clone();
-                s.displayName = "Casa de Fede";
+                s.lamp = new Color(0.92f, 0.96f, 1f);
+                s.fog = new Color(0.03f, 0.03f, 0.028f);
+                s.fogDensity = 0.07f;
             }
             s.objective = ObjectiveType.Escape;
             s.layout = LayoutStyle.House;
@@ -47,6 +48,18 @@ namespace Sotano6.Escape
             s.hasClowns = true;
             Scenarios[area.Id] = s;
             return s;
+        }
+
+        /// <summary>Profundidad del modo sótano infinito que usa cada escenario base.</summary>
+        static int DepthOf(string scenarioId)
+        {
+            switch (scenarioId)
+            {
+                case "sotano": return 6;
+                case "tuneles": return 12;
+                case "edificio": return 20;
+                default: return ScenarioLibrary.PrologueDepth;
+            }
         }
 
         public static BuiltFloor Build(HouseArea area, EscapeRun run, int seed)
@@ -65,9 +78,12 @@ namespace Sotano6.Escape
                 var ceiling = root.Find("Provisional/Techo");
                 if (ceiling != null) ceiling.gameObject.SetActive(false);
             }
+            // Cada cuarto con sus propias paredes, suelo y techo (las del constructor quedan solo como colisión).
+            BuildRoomSkins(area, layout, root);
+            TintLights(area, built);
 
             var taken = new HashSet<(Vector2Int, Dir)>();
-            foreach (var d in area.DoorSides()) BuildDoorway(d, root, scenario, run);
+            foreach (var d in area.DoorSides()) BuildDoorway(area, d, root, run);
             foreach (var link in area.Links)
             {
                 taken.Add((link.Cell, link.Side));
@@ -93,9 +109,70 @@ namespace Sotano6.Escape
             return built;
         }
 
+        // ---------- Paredes, suelo y techo de cada cuarto ----------
+
+        static Material WallMat(RoomStyle st, Vector2 meters) =>
+            SurfaceMaterials.ByTexture(st.Wall, meters, st.WallColor, st.WallSmooth, st.Gain);
+
+        /// <summary>
+        /// Viste cada celda con las texturas de su cuarto. Las paredes del constructor siguen ahí para chocar,
+        /// pero ya no se ven: cada cara de un muro lleva el material del cuarto que da a ella.
+        /// </summary>
+        static void BuildRoomSkins(HouseArea area, FloorLayout l, Transform root)
+        {
+            var shell = root.Find("Provisional");
+            if (shell != null)
+                foreach (var r in shell.GetComponentsInChildren<MeshRenderer>(true))
+                    if (r.gameObject.name != "Zocalo" || area.OpenSky) r.enabled = false;
+
+            var skins = new GameObject("Acabados").transform;
+            skins.SetParent(root, false);
+            var wallSize = new Vector2(Cell, WallH);
+            var cellSize = new Vector2(Cell, Cell);
+            for (int x = 0; x < area.Width; x++)
+                for (int y = 0; y < area.Height; y++)
+                {
+                    var c = new Vector2Int(x, y);
+                    var room = area.RoomAt(c);
+                    var st = room != null ? room.Style : RoomStyle.HouseWhite;
+                    var center = FloorBuilder.CellCenter(c);
+
+                    var floor = SurfaceMaterials.ByTexture(st.Floor, cellSize, st.FloorColor, st.FloorSmooth, st.Gain);
+                    Placeholder.Box("Piso", skins, center + Vector3.up * 0.005f, new Vector3(Cell, 0.01f, Cell), floor, collider: false);
+                    if (!st.NoCeiling && !area.OpenSky)
+                    {
+                        var ceil = SurfaceMaterials.ByTexture(st.Ceiling, cellSize, st.CeilingColor, 0.05f, st.Gain);
+                        Placeholder.Box("Techo", skins, center + Vector3.up * (WallH - 0.005f), new Vector3(Cell, 0.01f, Cell), ceil, collider: false);
+                    }
+
+                    var wallMat = WallMat(st, wallSize);
+                    foreach (var d in DirUtil.Cardinals)
+                    {
+                        if (l.IsOpen(c, d)) continue;
+                        var fwd = DirUtil.Forward(d);
+                        var go = Placeholder.Box("Muro", skins, center + fwd * (Cell / 2f - WallT / 2f - 0.005f) + Vector3.up * (WallH / 2f),
+                            new Vector3(Cell, WallH, 0.01f), wallMat, collider: false);
+                        go.transform.rotation = Quaternion.LookRotation(fwd);
+                    }
+                }
+        }
+
+        /// <summary>Cada cuarto con el color de su foco: rojo en el cuarto rojo, morado en el cuarto gamer...</summary>
+        static void TintLights(HouseArea area, BuiltFloor built)
+        {
+            foreach (var fl in built.Lights)
+            {
+                if (fl == null) continue;
+                var room = area.RoomAt(FloorBuilder.WorldToCell(fl.transform.position));
+                if (room == null || !room.Style.Lamp.HasValue) continue;
+                var light = fl.GetComponent<Light>();
+                if (light != null) light.color = room.Style.Lamp.Value;
+            }
+        }
+
         // ---------- Marcos y puertas ----------
 
-        static void BuildDoorway(DoorSide d, Transform root, ScenarioDefinition s, EscapeRun run)
+        static void BuildDoorway(HouseArea area, DoorSide d, Transform root, EscapeRun run)
         {
             float gap = d.Kind == DoorKind.Door ? 1.1f : 2.2f;
             var fwd = DirUtil.Forward(d.Side);
@@ -104,13 +181,27 @@ namespace Sotano6.Escape
             frame.SetPositionAndRotation(FloorBuilder.CellCenter(d.Cell) + fwd * (Cell / 2f), Quaternion.LookRotation(fwd));
 
             float stub = (Cell + WallT - gap) / 2f;
-            var wallMat = SurfaceMaterials.Get(s, SurfaceMaterials.Surface.Wall, new Vector2(stub, WallH), s.wall);
             float side = gap / 2f + stub / 2f;
-            Placeholder.Box("Pared", frame, new Vector3(-side, WallH / 2f, 0f), new Vector3(stub, WallH, WallT), wallMat);
-            Placeholder.Box("Pared", frame, new Vector3(side, WallH / 2f, 0f), new Vector3(stub, WallH, WallT), wallMat);
             float lintel = WallH - 2.2f;
-            var lintelMat = SurfaceMaterials.Get(s, SurfaceMaterials.Surface.Wall, new Vector2(gap, lintel), s.wall);
-            Placeholder.Box("Dintel", frame, new Vector3(0f, 2.2f + lintel / 2f, 0f), new Vector3(gap, lintel, WallT), lintelMat);
+            // Cada cara del muro lleva el material de su cuarto.
+            var front = (area.RoomAt(d.Cell) ?? new HouseRoom()).Style;
+            var back = (area.RoomAt(d.Cell + DirUtil.Offset(d.Side)) ?? new HouseRoom()).Style;
+            var faces = new[] { (front, -1f), (back, 1f) };
+            var plain = Placeholder.Mat("door_core", new Color(0.3f, 0.3f, 0.3f));
+            Placeholder.Box("Pared", frame, new Vector3(-side, WallH / 2f, 0f), new Vector3(stub, WallH, WallT), plain).GetComponent<Renderer>().enabled = false;
+            Placeholder.Box("Pared", frame, new Vector3(side, WallH / 2f, 0f), new Vector3(stub, WallH, WallT), plain).GetComponent<Renderer>().enabled = false;
+            Placeholder.Box("Dintel", frame, new Vector3(0f, 2.2f + lintel / 2f, 0f), new Vector3(gap, lintel, WallT), plain).GetComponent<Renderer>().enabled = false;
+            foreach (var (st, sign) in faces)
+            {
+                float z = sign * (WallT / 2f + 0.005f);
+                var stubMat = WallMat(st, new Vector2(stub, WallH));
+                Placeholder.Box("Cara", frame, new Vector3(-side, WallH / 2f, z), new Vector3(stub, WallH, 0.01f), stubMat, collider: false);
+                Placeholder.Box("Cara", frame, new Vector3(side, WallH / 2f, z), new Vector3(stub, WallH, 0.01f), stubMat, collider: false);
+                Placeholder.Box("Cara", frame, new Vector3(0f, 2.2f + lintel / 2f, z), new Vector3(gap, lintel, 0.01f), WallMat(st, new Vector2(gap, lintel)), collider: false);
+            }
+            // Cantos del hueco.
+            var edge = Placeholder.Mat("door_edge", new Color(0.8f, 0.8f, 0.78f));
+            Placeholder.Box("Canto", frame, new Vector3(0f, 2.2f + 0.005f, 0f), new Vector3(gap, 0.01f, WallT), edge, collider: false);
 
             var trim = Placeholder.Mat("door_trim", new Color(0.18f, 0.12f, 0.08f));
             Placeholder.Box("Marco", frame, new Vector3(-gap / 2f, 1.1f, 0f), new Vector3(0.08f, 2.2f, WallT + 0.04f), trim, collider: false);
@@ -121,7 +212,10 @@ namespace Sotano6.Escape
             var hinge = new GameObject("Bisagra").transform;
             hinge.SetParent(frame, false);
             hinge.localPosition = new Vector3(-gap / 2f + 0.02f, 0f, 0f);
-            var wood = Placeholder.Mat("house_door", new Color(0.42f, 0.3f, 0.2f), smoothness: 0.35f);
+            // Puertas: madera clara en la casa; tablones color carbón en el sótano; metal en el búnker.
+            var wood = area.Id == HouseArea.Basement ? Placeholder.Mat("door_charcoal", new Color(0.12f, 0.12f, 0.13f), smoothness: 0.2f)
+                : area.Id == HouseArea.Bunker ? Placeholder.Mat("door_bunker", new Color(0.35f, 0.37f, 0.36f), smoothness: 0.45f)
+                : Placeholder.Mat("house_door", new Color(0.55f, 0.4f, 0.27f), smoothness: 0.35f);
             var leaf = Placeholder.Box("Hoja", hinge, new Vector3(gap / 2f - 0.02f, 1.08f, 0f), new Vector3(gap - 0.06f, 2.14f, 0.05f), wood);
             var knob = Placeholder.Mat("knob", new Color(0.7f, 0.6f, 0.3f), smoothness: 0.8f);
             Placeholder.Shape(PrimitiveType.Sphere, "Perilla", leaf.transform, new Vector3(0.38f, -0.03f, 0.9f), new Vector3(0.06f, 0.03f, 1.4f), knob);
@@ -141,7 +235,8 @@ namespace Sotano6.Escape
         public static void LinkArrival(AreaLink link, out Vector3 pos, out float yaw)
         {
             var fwd = DirUtil.Forward(link.Side);
-            pos = FloorBuilder.CellCenter(link.Cell) - fwd * 0.2f + Vector3.up * 0.05f;
+            // Frente al cubo azul hay que aparecer un poco más lejos de la pared.
+            pos = FloorBuilder.CellCenter(link.Cell) - fwd * (link.Style == LinkStyle.Hatch ? 0.6f : 0.2f) + Vector3.up * 0.05f;
             var look = -fwd;
             yaw = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg;
         }
@@ -169,11 +264,37 @@ namespace Sotano6.Escape
                     break;
                 case LinkStyle.StairsDown:
                     // Hueco de la escalera en el suelo, con barandal.
-                    Placeholder.Box("Hueco", go, new Vector3(0f, 0.005f, 0.9f), new Vector3(1.4f, 0.01f, 1.6f), dark, collider: false);
+                    Placeholder.Box("Hueco", go, new Vector3(0f, 0.014f, 0.9f), new Vector3(1.4f, 0.01f, 1.6f), dark, collider: false);
                     for (int i = 0; i < 3; i++)
-                        Placeholder.Box("Escalon", go, new Vector3(0f, 0.012f, 1.5f - i * 0.35f), new Vector3(1.3f, 0.01f, 0.12f), wood, collider: false);
+                        Placeholder.Box("Escalon", go, new Vector3(0f, 0.022f, 1.5f - i * 0.35f), new Vector3(1.3f, 0.01f, 0.12f), wood, collider: false);
                     Placeholder.Box("Barandal", go, new Vector3(-0.75f, 0.9f, 0.9f), new Vector3(0.05f, 0.05f, 1.6f), wood, collider: false);
                     Placeholder.Box("Poste", go, new Vector3(-0.75f, 0.45f, 1.7f), new Vector3(0.07f, 0.9f, 0.07f), wood, collider: false);
+                    break;
+                case LinkStyle.Hatch:
+                    // Cubo azul de puerta amarilla en el fondo del jardín: por ahí se baja al búnker.
+                    var blue = Placeholder.Mat("cube_blue", new Color(0.1f, 0.3f, 0.75f), smoothness: 0.3f);
+                    var yellow = Placeholder.Mat("cube_door", new Color(0.95f, 0.78f, 0.1f), smoothness: 0.3f);
+                    Placeholder.Box("Cubo azul", go, new Vector3(0f, 1.25f, 0.85f), new Vector3(2.4f, 2.5f, 1.6f), blue);
+                    Placeholder.Box("Puerta amarilla", go, new Vector3(0f, 1.05f, 1.66f), new Vector3(0.95f, 2f, 0.04f), yellow, collider: false);
+                    Placeholder.Box("Manija", go, new Vector3(0.32f, 1.0f, 1.69f), new Vector3(0.05f, 0.18f, 0.04f), Placeholder.Mat("knob", new Color(0.7f, 0.6f, 0.3f), smoothness: 0.8f), collider: false);
+                    break;
+                case LinkStyle.Tunnel:
+                    // Boquete en el concreto, bajo: hay que ir agachado.
+                    Placeholder.Box("Boquete", go, new Vector3(0f, 0.6f, 0.02f), new Vector3(1.3f, 1.2f, 0.02f), dark, collider: false);
+                    var rubble = Placeholder.Mat("rubble", new Color(0.4f, 0.38f, 0.35f));
+                    for (int i = 0; i < 5; i++)
+                        Placeholder.Box("Escombro", go, new Vector3(-0.8f + i * 0.4f, 0.08f + (i % 2) * 0.05f, 0.25f + (i % 3) * 0.12f),
+                            new Vector3(0.28f, 0.16f + (i % 2) * 0.1f, 0.24f), rubble, collider: false).transform.localRotation = Quaternion.Euler(0f, i * 37f, i * 11f);
+                    Placeholder.Box("Varilla", go, new Vector3(0.5f, 1.15f, 0.1f), new Vector3(0.02f, 0.02f, 0.5f), Placeholder.Mat("rebar", new Color(0.3f, 0.18f, 0.1f)), collider: false);
+                    break;
+                case LinkStyle.Elevator:
+                    // Elevador del búnker: puertas de acero en un marco de madera y un número rojo encima.
+                    var steel = Placeholder.Mat("elevator_steel", new Color(0.6f, 0.62f, 0.64f), smoothness: 0.75f);
+                    Placeholder.Box("Marco", go, new Vector3(0f, 1.2f, 0.03f), new Vector3(1.6f, 2.4f, 0.06f), Placeholder.Mat("elevator_wood", new Color(0.4f, 0.26f, 0.15f), smoothness: 0.35f), collider: false);
+                    Placeholder.Box("Hoja", go, new Vector3(-0.33f, 1.08f, 0.07f), new Vector3(0.64f, 2.1f, 0.03f), steel, collider: false);
+                    Placeholder.Box("Hoja", go, new Vector3(0.33f, 1.08f, 0.07f), new Vector3(0.64f, 2.1f, 0.03f), steel, collider: false);
+                    Placeholder.Box("Pantalla", go, new Vector3(0f, 2.32f, 0.07f), new Vector3(0.3f, 0.12f, 0.02f), Placeholder.Mat("elevator_display", new Color(0.3f, 0f, 0f), new Color(1.6f, 0.05f, 0.02f)), collider: false);
+                    Placeholder.Box("Boton", go, new Vector3(0.95f, 1.1f, 0.05f), new Vector3(0.08f, 0.14f, 0.02f), Placeholder.Mat("elevator_button", new Color(0.5f, 0.1f, 0f), new Color(0.8f, 0.2f, 0f)), collider: false);
                     break;
                 default:
                     Placeholder.Box("Puerta", go, new Vector3(0f, 1.08f, 0.04f), new Vector3(1f, 2.14f, 0.06f), Placeholder.Mat("back_door", new Color(0.3f, 0.32f, 0.3f)), collider: false);
@@ -184,9 +305,10 @@ namespace Sotano6.Escape
             // Zona para apuntar y usar el paso.
             var use = new GameObject("Usar").transform;
             use.SetParent(go, false);
-            use.localPosition = new Vector3(0f, 1f, 0.6f);
+            bool cube = link.Style == LinkStyle.Hatch;
+            use.localPosition = new Vector3(0f, 1f, cube ? 2.0f : 0.6f);
             var box = use.gameObject.AddComponent<BoxCollider>();
-            box.size = new Vector3(1.6f, 2f, 1.2f);
+            box.size = new Vector3(1.6f, 2f, cube ? 1f : 1.2f);
             box.isTrigger = true;
             use.gameObject.AddComponent<AreaLinkDoor>().Link = link;
         }
@@ -216,7 +338,8 @@ namespace Sotano6.Escape
 
         // ---------- Muebles y escondites ----------
 
-        static bool IsDeep(HouseProp p) => p == HouseProp.Car || p == HouseProp.DiningTable || p == HouseProp.Sofa;
+        static bool IsDeep(HouseProp p) => p == HouseProp.Car || p == HouseProp.CoveredCar || p == HouseProp.DiningTable
+            || p == HouseProp.Sofa || p == HouseProp.PingPong || p == HouseProp.PastelHouse || p == HouseProp.Fireplace;
 
         static void Furnish(HouseArea area, HouseRoom room, FloorLayout l, Transform parent, BuiltFloor built,
             System.Random rng, HashSet<(Vector2Int, Dir)> taken, HashSet<Vector2Int> itemCells)
@@ -233,11 +356,12 @@ namespace Sotano6.Escape
             }
 
             int next = 0;
-            int hides = HidingCount(room.Type);
+            var style = room.Style;
+            int hides = style.Hides >= 0 ? style.Hides : HidingCount(room.Type);
             for (int i = 0; i < hides && next < slots.Count; i++, next++)
                 BuildHidingSpot(slots[next].cell, slots[next].side, room.Type, parent, built);
 
-            foreach (var p in FurnitureFor(room.Type))
+            foreach (var p in style.Props ?? FurnitureFor(room.Type))
             {
                 // Busca un hueco donde el mueble no tape un objeto.
                 int pick = -1;

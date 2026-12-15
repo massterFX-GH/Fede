@@ -5,19 +5,28 @@ using UnityEngine;
 
 namespace Sotano6.Escape
 {
-    public enum RoomType { Hall, Entrance, Living, Kitchen, Dining, Bath, Bedroom, Studio, Garage, Laundry, Closet, Attic, Garden, Shed }
+    public enum RoomType { Hall, Entrance, Living, Kitchen, Dining, Bath, Bedroom, Studio, Garage, Laundry, Closet, Attic, Garden, Shed, Gaming, Basement, Tunnel, Bunker }
 
-    public enum DoorKind { Arch, Door }
+    /// <summary>Arch: hueco ancho. Door: puerta con hoja. Open: sin pared entre los dos cuartos (pasto y terraza).</summary>
+    public enum DoorKind { Arch, Door, Open }
 
-    public enum LinkStyle { StairsUp, StairsDown, Door }
+    public enum LinkStyle { StairsUp, StairsDown, Door, Hatch, Tunnel, Elevator }
 
     public class HouseRoom
     {
         public char Key;
-        public string Name;
+        public string BaseName;
         public RoomType Type;
         /// <summary>Se puede despertar aquí al empezar la noche o tras ser atrapado.</summary>
         public bool WakeUp;
+        public RoomStyle BaseStyle;
+        /// <summary>Si tiene temas, cada noche le toca uno distinto (cuartos del búnker).</summary>
+        public bool Themed;
+        /// <summary>Tema de esta noche (lo pone <see cref="HouseArea.SetNight"/>).</summary>
+        public RoomStyle Theme;
+
+        public RoomStyle Style => Theme ?? BaseStyle ?? RoomStyle.HouseWhite;
+        public string Name => Theme != null && !string.IsNullOrEmpty(Theme.Name) ? Theme.Name : BaseName;
     }
 
     /// <summary>Paso entre dos zonas de la casa (escalera, puerta trasera...). Va pegado a una pared exterior.</summary>
@@ -61,6 +70,8 @@ namespace Sotano6.Escape
         public Vector2Int FrontDoorCell;
         public Dir FrontDoorSide;
         public bool OpenSky;
+        /// <summary>Escenario base de la zona (niebla, luz ambiente, sonidos).</summary>
+        public string ScenarioId = "casa";
 
         public int Width => Rows[0].Length;
         public int Height => Rows.Length;
@@ -88,9 +99,9 @@ namespace Sotano6.Escape
             return null;
         }
 
-        HouseArea Room(char key, string name, RoomType type, bool wakeUp = false)
+        HouseArea Room(char key, string name, RoomType type, RoomStyle style, bool wakeUp = false, bool themed = false)
         {
-            Rooms[key] = new HouseRoom { Key = key, Name = name, Type = type, WakeUp = wakeUp };
+            Rooms[key] = new HouseRoom { Key = key, BaseName = name, Type = type, WakeUp = wakeUp, BaseStyle = style, Themed = themed };
             return this;
         }
 
@@ -112,6 +123,7 @@ namespace Sotano6.Escape
             var result = new List<DoorSide>();
             foreach (var (a, b, kind) in Doors)
             {
+                if (kind == DoorKind.Open) continue;
                 var pairs = new List<(Vector2Int, Dir)>();
                 foreach (var c in CellsOf(a))
                     foreach (var d in DirUtil.Cardinals)
@@ -145,6 +157,17 @@ namespace Sotano6.Escape
                     if (y + 1 < Height && At(new Vector2Int(x, y + 1)) == k) l.Connect(c, Dir.N);
                 }
             foreach (var d in DoorSides()) l.Connect(d.Cell, d.Side);
+            // Cuartos sin pared entre ellos (pasto y terraza): se unen por todo el borde.
+            foreach (var (a, b, kind) in Doors)
+            {
+                if (kind != DoorKind.Open) continue;
+                foreach (var c in CellsOf(a))
+                    foreach (var d in DirUtil.Cardinals)
+                    {
+                        var n = c + DirUtil.Offset(d);
+                        if (n.x >= 0 && n.y >= 0 && n.x < Width && n.y < Height && At(n) == b) l.Connect(c, d);
+                    }
+            }
 
             foreach (var room in Rooms.Values)
             {
@@ -153,7 +176,8 @@ namespace Sotano6.Escape
 
                 // Una lámpara por cuarto, en la celda más centrada; algunas noches hay cuartos a oscuras.
                 if (cells.Count == 0) continue;
-                bool lit = room.Type == RoomType.Hall || room.Type == RoomType.Garden || room.Type == RoomType.Shed || rng.NextDouble() < 0.65;
+                bool lit = room.Type == RoomType.Hall || room.Type == RoomType.Garden || room.Type == RoomType.Shed
+                    || room.Type == RoomType.Tunnel || rng.NextDouble() < 0.65;
                 if (!lit) continue;
                 var mid = Vector2.zero;
                 foreach (var c in cells) mid += (Vector2)c;
@@ -196,102 +220,207 @@ namespace Sotano6.Escape
 
         public const string Ground = "baja";
         public const string Upper = "alta";
-        public const string Yard = "patio";
+        public const string Yard = "jardin";
+        public const string Basement = "sotano";
+        public const string Bunker = "bunker";
+
+        /// <summary>Reparte los temas de los cuartos del búnker para esta noche (sin repetir).</summary>
+        public static void SetNight(int seed)
+        {
+            var rng = new System.Random(seed ^ 0x7E3A);
+            foreach (var area in All)
+            {
+                var pool = new List<RoomStyle>(RoomStyle.BunkerThemes);
+                for (int i = pool.Count - 1; i > 0; i--)
+                {
+                    int j = rng.Next(i + 1);
+                    (pool[i], pool[j]) = (pool[j], pool[i]);
+                }
+                var keys = new List<char>(area.Rooms.Keys);
+                keys.Sort();
+                int next = 0;
+                foreach (var k in keys)
+                {
+                    var r = area.Rooms[k];
+                    r.Theme = r.Themed && pool.Count > 0 ? pool[next++ % pool.Count] : null;
+                }
+            }
+        }
 
         static void Build()
         {
             _areas = new Dictionary<string, HouseArea>();
+            void Add(HouseArea a) => _areas[a.Id] = a;
 
-            // Planta baja. N arriba. K cocina, S sala, B baño, H pasillo, G cochera, E entrada, L lavado, D comedor.
-            var baja = new HouseArea
+            // Planta baja (N arriba). Recreada de los recorridos de la casa: paredes blancas, loseta gris,
+            // sala con chimenea negra al centro y tele con luces LED, cuarto gamer, entrada de piedra laja.
+            // K cocina, S sala, G cuarto gamer, H pasillo, C cochera, E entrada, B baño, D comedor.
+            Add(new HouseArea
             {
                 Id = Ground,
                 Name = "Planta baja",
                 Rows = new[]
                 {
-                    "KKKSSSB",
-                    "KKKSSSB",
+                    "KKSSSGG",
+                    "KKSSSGG",
                     "HHHHHHH",
-                    "GGELDDD",
-                    "GGELDDD",
+                    "CCEEBDD",
+                    "CCEEBDD",
                 },
                 HasFrontDoor = true,
                 FrontDoorCell = new Vector2Int(2, 0),
                 FrontDoorSide = Dir.S,
             }
-                .Room('K', "Cocina", RoomType.Kitchen)
-                .Room('S', "Sala", RoomType.Living)
-                .Room('B', "Baño de abajo", RoomType.Bath, wakeUp: true)
-                .Room('H', "Pasillo", RoomType.Hall)
-                .Room('G', "Cochera", RoomType.Garage, wakeUp: true)
-                .Room('E', "Entrada", RoomType.Entrance)
-                .Room('L', "Cuarto de lavado", RoomType.Laundry, wakeUp: true)
-                .Room('D', "Comedor", RoomType.Dining)
+                .Room('K', "Cocina", RoomType.Kitchen, RoomStyle.HouseWhite)
+                .Room('S', "Sala", RoomType.Living, RoomStyle.HouseWhite.With(new[]
+                    { HouseProp.Fireplace, HouseProp.Sofa, HouseProp.TvStand, HouseProp.BearFigure, HouseProp.ClownDinner }))
+                .Room('G', "Cuarto gamer", RoomType.Gaming, RoomStyle.Gamer.With(new[]
+                    { HouseProp.GamerDesk, HouseProp.GamerDesk, HouseProp.ClownShelf, HouseProp.PingPong, HouseProp.Plush }, 1), wakeUp: true)
+                .Room('H', "Pasillo", RoomType.Hall, RoomStyle.HouseWhite)
+                .Room('C', "Cochera", RoomType.Garage, RoomStyle.Garage.With(new[]
+                    { HouseProp.CoveredCar, HouseProp.Workbench, HouseProp.Toolbox, HouseProp.Boxes }), wakeUp: true)
+                .Room('E', "Entrada", RoomType.Entrance, RoomStyle.Entrance.With(new[] { HouseProp.Plant, HouseProp.Plant }))
+                .Room('B', "Baño de visitas", RoomType.Bath, RoomStyle.Bath.With(new[] { HouseProp.Toilet, HouseProp.Vanity }), wakeUp: true)
+                .Room('D', "Comedor", RoomType.Dining, RoomStyle.HouseWhite.With(new[]
+                    { HouseProp.DiningTable, HouseProp.ClownDinner, HouseProp.Shelf, HouseProp.Plant }), wakeUp: true)
                 .Door('H', 'K', DoorKind.Arch)
                 .Door('H', 'S', DoorKind.Arch)
-                .Door('H', 'B')
-                .Door('H', 'E', DoorKind.Arch)
-                .Door('H', 'L')
-                .Door('H', 'D')
                 .Door('H', 'G')
-                .Door('K', 'S')
+                .Door('H', 'C')
+                .Door('H', 'E', DoorKind.Arch)
+                .Door('H', 'B')
+                .Door('H', 'D', DoorKind.Arch)
+                .Door('K', 'S', DoorKind.Arch)
                 .AddLink("escalera_baja", 6, 2, Dir.E, Upper, "escalera_alta", "Subir a la planta alta", LinkStyle.StairsUp)
-                .AddLink("puerta_trasera", 1, 4, Dir.N, Yard, "puerta_cocina", "Salir al patio", LinkStyle.Door);
-            _areas[baja.Id] = baja;
+                .AddLink("puerta_sotano", 0, 2, Dir.W, Basement, "escalera_sotano", "Bajar al sótano", LinkStyle.StairsDown)
+                .AddLink("puerta_jardin", 0, 4, Dir.N, Yard, "puerta_casa", "Salir al jardín", LinkStyle.Door));
 
-            // Planta alta. R recámara de Fede, P cuarto de grabación, Q recámara de Ian, H pasillo,
-            // A ático, X clóset de blancos, W baño, N cuarto de invitados.
-            var alta = new HouseArea
+            // Planta alta. R recámara de Fede (piso de madera, mapa de madera), V vestidor de madera,
+            // P cuarto de grabación, H pasillo, A ático, W baño de Fede, N cuarto de invitados, X clóset.
+            Add(new HouseArea
             {
                 Id = Upper,
                 Name = "Planta alta",
                 Rows = new[]
                 {
-                    "RRRPPQQ",
-                    "RRRPPQQ",
+                    "RRRVPPP",
+                    "RRRVPPP",
                     "HHHHHHH",
-                    "AXWWNNN",
-                    "AXWWNNN",
+                    "AWWNNNX",
+                    "AWWNNNX",
                 },
             }
-                .Room('R', "Recámara de Fede", RoomType.Bedroom, wakeUp: true)
-                .Room('P', "Cuarto de grabación", RoomType.Studio, wakeUp: true)
-                .Room('Q', "Recámara de Ian", RoomType.Bedroom, wakeUp: true)
-                .Room('H', "Pasillo de arriba", RoomType.Hall)
-                .Room('A', "Ático", RoomType.Attic, wakeUp: true)
-                .Room('X', "Clóset de blancos", RoomType.Closet)
-                .Room('W', "Baño de arriba", RoomType.Bath, wakeUp: true)
-                .Room('N', "Cuarto de invitados", RoomType.Bedroom, wakeUp: true)
+                .Room('R', "Recámara de Fede", RoomType.Bedroom, RoomStyle.Bedroom.With(new[]
+                    { HouseProp.Bed, HouseProp.Nightstand, HouseProp.WorldMap, HouseProp.TvStand, HouseProp.Plush }), wakeUp: true)
+                .Room('V', "Vestidor", RoomType.Closet, RoomStyle.Closet.With(new[] { HouseProp.Shelf, HouseProp.Suitcase, HouseProp.Shelf }, 1))
+                .Room('P', "Cuarto de grabación", RoomType.Studio, RoomStyle.Studio.With(new[]
+                    { HouseProp.Monitors, HouseProp.StudioLight, HouseProp.StudioLight, HouseProp.Shelf, HouseProp.Plush }), wakeUp: true)
+                .Room('H', "Pasillo de arriba", RoomType.Hall, RoomStyle.HouseWhite.With(new[] { HouseProp.Painting, HouseProp.Plant }))
+                .Room('A', "Ático", RoomType.Attic, RoomStyle.Attic, wakeUp: true)
+                .Room('W', "Baño de Fede", RoomType.Bath, RoomStyle.Bath.With(new[] { HouseProp.Vanity, HouseProp.Toilet }), wakeUp: true)
+                .Room('N', "Cuarto de invitados", RoomType.Bedroom, RoomStyle.Bedroom.With(new[]
+                    { HouseProp.Bed, HouseProp.Nightstand, HouseProp.Painting }), wakeUp: true)
+                .Room('X', "Clóset de blancos", RoomType.Closet, RoomStyle.Closet)
                 .Door('H', 'R')
                 .Door('H', 'P')
-                .Door('H', 'Q')
                 .Door('H', 'A')
-                .Door('H', 'X')
                 .Door('H', 'W')
                 .Door('H', 'N')
-                .Door('R', 'P')
-                .AddLink("escalera_alta", 6, 2, Dir.E, Ground, "escalera_baja", "Bajar a la planta baja", LinkStyle.StairsDown);
-            _areas[alta.Id] = alta;
+                .Door('H', 'X')
+                .Door('R', 'V', DoorKind.Arch)
+                .AddLink("escalera_alta", 6, 2, Dir.E, Ground, "escalera_baja", "Bajar a la planta baja", LinkStyle.StairsDown));
 
-            // Patio trasero. J jardín, T cobertizo.
-            var patio = new HouseArea
+            // Jardín. J pasto con aro de básquet, R set de grabación con sillas colgantes, T terraza de piedra,
+            // O bodega de madera. Al fondo, el cubo azul de puerta amarilla: la entrada al búnker.
+            Add(new HouseArea
             {
                 Id = Yard,
-                Name = "Patio",
+                Name = "Jardín",
                 OpenSky = true,
+                ScenarioId = "tuneles",
                 Rows = new[]
                 {
-                    "JJJJT",
-                    "JJJJT",
+                    "JJJJO",
+                    "JJJJO",
                     "JJJJJ",
-                    "JJJJJ",
+                    "RRJJJ",
+                    "TTTTT",
                 },
             }
-                .Room('J', "Jardín", RoomType.Garden)
-                .Room('T', "Cobertizo", RoomType.Shed, wakeUp: true)
-                .Door('J', 'T')
-                .AddLink("puerta_cocina", 1, 0, Dir.S, Ground, "puerta_trasera", "Entrar a la cocina", LinkStyle.Door);
-            _areas[patio.Id] = patio;
+                .Room('J', "Jardín", RoomType.Garden, RoomStyle.Lawn.With(new[]
+                    { HouseProp.Hoop, HouseProp.Bush, HouseProp.Bush, HouseProp.Bench, HouseProp.Bush }))
+                .Room('R', "Set de grabación", RoomType.Garden, RoomStyle.Lawn.With(new[]
+                    { HouseProp.EggChair, HouseProp.EggChair, HouseProp.StudioLight }))
+                .Room('T', "Terraza", RoomType.Garden, RoomStyle.Terrace.With(new[] { HouseProp.EggChair, HouseProp.Plant, HouseProp.Plant }))
+                .Room('O', "Bodega", RoomType.Shed, RoomStyle.Shed, wakeUp: true)
+                .Door('J', 'O')
+                .Door('J', 'R', DoorKind.Open)
+                .Door('J', 'T', DoorKind.Open)
+                .Door('R', 'T', DoorKind.Open)
+                .AddLink("puerta_casa", 1, 0, Dir.S, Ground, "puerta_jardin", "Entrar a la casa", LinkStyle.Door)
+                .AddLink("cubo_azul", 2, 4, Dir.N, Bunker, "elevador", "Entrar al cubo azul", LinkStyle.Hatch));
+
+            // Sótano. P pasillo al pie de la escalera, R cuarto rojo, O sótano viejo (velas y ouija),
+            // U túnel de concreto roto que lleva al búnker.
+            Add(new HouseArea
+            {
+                Id = Basement,
+                Name = "Sótano",
+                ScenarioId = "sotano",
+                Rows = new[]
+                {
+                    "OORRRP",
+                    "OORRRP",
+                    "UUUUUP",
+                },
+            }
+                .Room('P', "Pie de la escalera", RoomType.Hall, RoomStyle.BasementHall.With(new[] { HouseProp.Boxes }))
+                .Room('R', "Cuarto rojo", RoomType.Basement, RoomStyle.RedRoom.With(new[]
+                    { HouseProp.Mattress, HouseProp.Plush, HouseProp.Boxes, HouseProp.Shelf }, 1), wakeUp: true)
+                .Room('O', "Sótano viejo", RoomType.Basement, RoomStyle.OldBasement.With(new[]
+                    { HouseProp.Ouija, HouseProp.Plush, HouseProp.Boxes, HouseProp.Mattress }, 1), wakeUp: true)
+                .Room('U', "Túnel", RoomType.Tunnel, RoomStyle.Tunnel.With(new HouseProp[0], 0))
+                .Door('P', 'R')
+                .Door('R', 'O')
+                .Door('P', 'U', DoorKind.Arch)
+                .AddLink("escalera_sotano", 5, 2, Dir.E, Ground, "puerta_sotano", "Subir a la casa", LinkStyle.StairsUp)
+                .AddLink("tunel_sotano", 0, 0, Dir.W, Bunker, "tunel_bunker", "Arrastrarte por el túnel", LinkStyle.Tunnel));
+
+            // Búnker. H pasillos de aplanado, L elevador, F cuarto de máquinas. A, B, C, D y E cambian
+            // cada noche: salón de clases, pueblito, cuarto de los ojos, azulejos, hotel, backrooms amarillos...
+            Add(new HouseArea
+            {
+                Id = Bunker,
+                Name = "Búnker",
+                ScenarioId = "edificio",
+                Rows = new[]
+                {
+                    "AABBCC",
+                    "AABBCC",
+                    "HHHHHH",
+                    "DDLEEF",
+                    "DDLEEF",
+                },
+            }
+                .Room('H', "Pasillo del búnker", RoomType.Hall, RoomStyle.BunkerHall.With(new[] { HouseProp.Boxes }))
+                .Room('L', "Elevador", RoomType.Bunker, RoomStyle.Elevator)
+                .Room('F', "Cuarto de máquinas", RoomType.Bunker, RoomStyle.Machines, wakeUp: true)
+                .Room('A', "Cuarto del búnker", RoomType.Bunker, RoomStyle.BunkerHall, wakeUp: true, themed: true)
+                .Room('B', "Cuarto del búnker", RoomType.Bunker, RoomStyle.BunkerHall, themed: true)
+                .Room('C', "Cuarto del búnker", RoomType.Bunker, RoomStyle.BunkerHall, wakeUp: true, themed: true)
+                .Room('D', "Cuarto del búnker", RoomType.Bunker, RoomStyle.BunkerHall, wakeUp: true, themed: true)
+                .Room('E', "Cuarto del búnker", RoomType.Bunker, RoomStyle.BunkerHall, themed: true)
+                .Door('H', 'A')
+                .Door('H', 'B')
+                .Door('H', 'C')
+                .Door('H', 'D')
+                .Door('H', 'E')
+                .Door('H', 'F')
+                .Door('H', 'L', DoorKind.Arch)
+                .AddLink("elevador", 2, 0, Dir.S, Yard, "cubo_azul", "Subir al jardín", LinkStyle.Elevator)
+                .AddLink("tunel_bunker", 0, 2, Dir.W, Basement, "tunel_sotano", "Volver por el túnel", LinkStyle.Tunnel));
+
+            SetNight(0);
         }
     }
 }

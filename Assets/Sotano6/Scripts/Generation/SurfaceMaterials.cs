@@ -81,9 +81,18 @@ namespace Sotano6.Generation
         {
             Sets.TryGetValue(s.id, out var set);
             string texName = surface == Surface.Wall ? set.wall : surface == Surface.Floor ? set.floor : set.ceiling;
-            var albedo = Tex(texName);
             float smooth = surface == Surface.Floor ? set.floorSmooth : surface == Surface.Wall ? set.wallSmooth : 0.05f;
-            string key = $"{s.id}_{surface}_{meters.x:0.0}x{meters.y:0.0}_{(albedo != null ? texName : "liso")}";
+            return ByTexture(texName, meters, fallback, smooth, set.gain, s.id + "_" + surface);
+        }
+
+        /// <summary>
+        /// Material con una textura por nombre (Resources/Sotano6/Textures/&lt;nombre&gt;), del tamaño dado en metros.
+        /// Si la textura no está, color liso <paramref name="fallback"/>.
+        /// </summary>
+        public static Material ByTexture(string texName, Vector2 meters, Color fallback, float smooth = 0.15f, float gain = 1f, string keyPrefix = null)
+        {
+            var albedo = Tex(texName);
+            string key = $"{keyPrefix ?? texName}_{meters.x:0.0}x{meters.y:0.0}_{(albedo != null ? texName : "liso_" + ColorUtility.ToHtmlStringRGB(fallback))}";
             if (Cache.TryGetValue(key, out var m) && m != null) return m;
 
             if (albedo == null)
@@ -92,7 +101,7 @@ namespace Sotano6.Generation
             }
             else
             {
-                float gain = set.gain <= 0f ? 1f : set.gain;
+                if (gain <= 0f) gain = 1f;
                 m = new Material(Lit) { name = "S6_" + key };
                 var tint = new Color(gain, gain, gain, 1f);
                 m.color = tint;

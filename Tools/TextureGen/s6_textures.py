@@ -348,6 +348,231 @@ def acoustic_panels(n, s=161):
     return a, pillow * 0.8 - tear * 0.3, 2.5
 
 
+
+# ---------------------------------------------------------------- casa de Fede (referencias de sus videos)
+
+def grime(s, n, amount=0.35):
+    """Suciedad suave para que lo blanco no se vea de plástico."""
+    return smooth(0.55, 0.9, fbm(s, n, 2.4, lo=1)) * amount
+
+
+def white_paint(n, s=201):
+    m = fbm(s, n, 2.0, lo=2)
+    a = col((0.8, 0.79, 0.76), n) * (0.94 + 0.06 * m[..., None])
+    a = mix(a, col((0.55, 0.52, 0.46), n), grime(s + 1, n, 0.3))
+    a = mix(a, col((0.42, 0.38, 0.32), n), drips(s + 2, n) * 0.25)
+    marks = smooth(0.93, 0.97, fbm(s + 3, n, 0.9, lo=25, aniso=(1, 0.25)))
+    a = mix(a, col((0.5, 0.48, 0.45), n), marks * 0.35)
+    return a, m * 0.08, 1.0
+
+
+def ceiling_white(n, s=211):
+    m = fbm(s, n, 2.0, lo=2)
+    a = col((0.82, 0.81, 0.79), n) * (0.95 + 0.05 * m[..., None])
+    a = mix(a, col((0.6, 0.55, 0.45), n), smooth(0.7, 0.92, fbm(s + 1, n, 2.6, lo=1)) * 0.35)
+    return a, m * 0.05, 0.8
+
+
+def floor_tile_grey(n, s=221):
+    lines, cid, fx, fy = grid_lines(n, 3, 3, 3)
+    r = cell_random(cid, s)
+    a = col((0.62, 0.62, 0.6), n) * (0.95 + 0.06 * r)[..., None]
+    a *= (0.94 + 0.08 * fbm(s, n, 1.6, lo=6))[..., None]
+    scuff = smooth(0.75, 0.92, fbm(s + 1, n, 1.2, lo=12, aniso=(1, 0.3)))
+    a = mix(a, col((0.32, 0.31, 0.29), n), scuff * 0.35)
+    a = mix(a, col((0.3, 0.3, 0.29), n), lines * 0.8)
+    return a, (1 - lines) * 0.3, 1.5
+
+
+def stone_slate(n, s=231):
+    x, y = coords(n)
+    rows = 14
+    gy = y * rows
+    row = np.floor(gy)
+    shift = cell_random(row, s)
+    gx = x * (2 + np.floor(shift * 3)) + shift
+    seg = np.floor(gx)
+    fy, fx = gy - row, gx - seg
+    gap = np.maximum(1 - smooth(0.0, 0.08, np.minimum(fy, 1 - fy)), 1 - smooth(0.0, 0.015, np.minimum(fx, 1 - fx)))
+    tone = cell_random(row * 5 + seg, s + 1)
+    a = mix(col((0.16, 0.16, 0.17), n), col((0.3, 0.29, 0.28), n), tone)
+    rough = fbm(s + 2, n, 1.2, lo=15, aniso=(0.2, 1))
+    a *= (0.8 + 0.35 * rough)[..., None]
+    a = mix(a, col((0.05, 0.05, 0.05), n), gap)
+    return a, (1 - gap) * 0.7 + rough * 0.3, 4.0
+
+
+def wood_warm(n, s=241):
+    x, y = coords(n)
+    planks = 10
+    gy = y * planks
+    row = np.floor(gy)
+    gx = x * 1.5 + cell_random(row, s)
+    seg = np.floor(gx)
+    fy, fx = gy - row, gx - seg
+    gap = np.maximum(1 - smooth(0.0, 0.02, np.minimum(fy, 1 - fy)), 1 - smooth(0.0, 0.004, np.minimum(fx, 1 - fx)))
+    grain = fbm(s + 1, n, 2.0, lo=2, aniso=(0.04, 1.0))
+    rings = 0.5 + 0.5 * np.sin(grain * 35)
+    tone = cell_random(row * 3 + seg, s + 2)
+    a = mix(col((0.5, 0.31, 0.16), n), col((0.62, 0.42, 0.24), n), tone)
+    a *= (0.82 + 0.22 * rings)[..., None]
+    a = mix(a, col((0.25, 0.15, 0.08), n), grime(s + 3, n, 0.25))
+    a = mix(a, col((0.1, 0.06, 0.03), n), gap)
+    return a, (1 - gap) * 0.6 + rings * 0.08, 2.0
+
+
+def bath_tile(n, s=251):
+    lines, cid, fx, fy = grid_lines(n, 2, 4, 3)
+    r = cell_random(cid, s)
+    m = fbm(s, n, 1.8, lo=4)
+    a = col((0.42, 0.43, 0.43), n) * (0.85 + 0.15 * m + 0.06 * r)[..., None]
+    a = mix(a, col((0.25, 0.26, 0.24), n), grime(s + 1, n, 0.3))
+    a = mix(a, col((0.2, 0.2, 0.2), n), lines * 0.8)
+    return a, (1 - lines) * 0.25 + m * 0.1, 1.5
+
+
+def red_paint(n, s=261):
+    m = fbm(s, n, 2.2, lo=1.5)
+    fine = fbm(s + 1, n, 1.0, lo=40)
+    a = mix(col((0.45, 0.04, 0.03), n), col((0.62, 0.1, 0.06), n), m)
+    a *= (0.85 + 0.25 * fine)[..., None]
+    chip = smooth(0.78, 0.8, fbm(s + 2, n, 2.3, lo=1))
+    a = mix(a, col((0.45, 0.43, 0.4), n), chip)
+    a = mix(a, col((0.15, 0.02, 0.02), n), drips(s + 3, n) * 0.5)
+    return a, m * 0.3 + fine * 0.2 - chip * 0.4, 3.0
+
+
+def bunker_plaster(n, s=271):
+    m = fbm(s, n, 2.2, lo=1.5)
+    a = mix(col((0.62, 0.58, 0.48), n), col((0.74, 0.7, 0.6), n), m)
+    a = mix(a, col((0.38, 0.33, 0.24), n), smooth(0.62, 0.9, fbm(s + 1, n, 2.6, lo=1)) * 0.55)
+    a = mix(a, col((0.3, 0.26, 0.18), n), drips(s + 2, n) * 0.6)
+    spots = smooth(0.9, 0.93, fbm(s + 3, n, 0.6, lo=60))
+    a = mix(a, col((0.2, 0.18, 0.14), n), spots * 0.6)
+    return a, m * 0.25, 2.5
+
+
+def stripes_redblue(n, s=281):
+    x, y = coords(n)
+    k = np.floor(x * 8) % 2
+    a = mix(col((0.72, 0.09, 0.1), n), col((0.08, 0.1, 0.35), n), k)
+    a *= (0.88 + 0.15 * fbm(s, n, 1.6, lo=4))[..., None]
+    a = mix(a, col((0.2, 0.15, 0.12), n), grime(s + 1, n, 0.35))
+    a = mix(a, col((0.15, 0.1, 0.08), n), drips(s + 2, n) * 0.35)
+    return a, fbm(s + 3, n, 1.0, lo=30) * 0.1, 1.0
+
+
+def sky_wall(n, s=291):
+    x, y = coords(n)
+    clouds = smooth(0.5, 0.85, fbm(s, n, 3.4, lo=1.0, hi=12, aniso=(0.5, 1)))
+    a = mix(col((0.42, 0.66, 0.85), n), col((0.88, 0.9, 0.92), n), clouds * 0.8)
+    a = mix(a, col((0.25, 0.3, 0.32), n), grime(s + 1, n, 0.25))
+    return a, clouds * 0.03, 0.5
+
+
+def asphalt(n, s=301):
+    m = fbm(s, n, 1.2, lo=20)
+    a = col((0.17, 0.17, 0.18), n) * (0.75 + 0.45 * m)[..., None]
+    stones = smooth(0.85, 0.9, fbm(s + 1, n, 0.2, lo=150))
+    a = mix(a, col((0.38, 0.37, 0.35), n), stones * 0.6)
+    a = mix(a, col((0.08, 0.08, 0.08), n), smooth(0.6, 0.85, fbm(s + 2, n, 2.4, lo=1)) * 0.5)
+    return a, m * 0.4 + stones * 0.3, 3.0
+
+
+def tile_white_black(n, s=311):
+    lines, cid, fx, fy = grid_lines(n, 10, 10, 6)
+    r = cell_random(cid, s)
+    a = col((0.86, 0.86, 0.84), n) * (0.95 + 0.05 * r)[..., None]
+    a = mix(a, col((0.55, 0.52, 0.45), n), grime(s + 1, n, 0.3))
+    a = mix(a, col((0.03, 0.03, 0.03), n), lines)
+    return a, (1 - lines) * 0.5, 2.0
+
+
+def eyes_wall(n, s=321):
+    x, y = coords(n)
+    a = col((0.035, 0.035, 0.04), n)
+    h = np.zeros((n, n))
+    rng = np.random.default_rng(s)
+    for _ in range(9):
+        cx, cy = rng.random(), rng.random()
+        rx = 0.07 + rng.random() * 0.1
+        ry = rx * (0.45 + rng.random() * 0.15)
+        for ox in (-1, 0, 1):
+            for oy in (-1, 0, 1):
+                dx, dy = (x - cx - ox) / rx, (y - cy - oy) / ry
+                d = np.sqrt(dx * dx + dy * dy)
+                eye = 1 - smooth(0.92, 1.0, d)
+                rim = np.exp(-((d - 1.05) * 8) ** 2)
+                rr = np.sqrt(((x - cx - ox) / ry) ** 2 + ((y - cy - oy) / ry) ** 2)
+                iris = 1 - smooth(0.78, 0.84, rr)
+                pupil = 1 - smooth(0.32, 0.37, rr)
+                glint = 1 - smooth(0.08, 0.12, np.sqrt(((x - cx - ox) / ry + 0.3) ** 2 + ((y - cy - oy) / ry + 0.3) ** 2))
+                a = mix(a, col((0.3, 0.28, 0.26), n), rim * 0.8)
+                a = mix(a, col((0.85, 0.82, 0.76), n), eye)
+                a = mix(a, col((0.35, 0.22, 0.08), n), eye * iris)
+                a = mix(a, col((0.0, 0.0, 0.0), n), eye * pupil)
+                a = mix(a, col((1, 1, 1), n), eye * glint * 0.9)
+                h += eye * 0.5 + rim * 0.5
+    return a, h, 3.0
+
+
+def hotel_pale(n, s=331):
+    x, y = coords(n)
+    stripes = smooth(0.48, 0.5, np.abs(np.sin(x * math.pi * 14)))
+    a = mix(col((0.74, 0.64, 0.4), n), col((0.8, 0.71, 0.47), n), stripes * 0.5)
+    a *= (0.9 + 0.1 * fbm(s, n, 1.8, lo=2))[..., None]
+    a = mix(a, col((0.45, 0.36, 0.2), n), drips(s + 1, n) * 0.4)
+    return a, stripes * 0.05, 1.0
+
+
+def red_carpet(n, s=341):
+    fiber = fbm(s, n, 0.4, lo=200)
+    a = col((0.42, 0.04, 0.05), n) * (0.75 + 0.35 * fiber)[..., None]
+    a = mix(a, col((0.15, 0.02, 0.02), n), smooth(0.62, 0.88, fbm(s + 1, n, 2.5, lo=1)) * 0.5)
+    return a, fiber * 0.3, 1.5
+
+
+def yellow_chevron(n, s=351):
+    x, y = coords(n)
+    cols_ = 6
+    u = x * cols_
+    fu = u - np.floor(u)
+    v = y * 8 + np.abs(fu - 0.5) * 1.2
+    chev = smooth(0.42, 0.48, np.abs((v - np.floor(v)) - 0.5)) * (1 - smooth(0.36, 0.42, np.abs(fu - 0.5)))
+    lane = 1 - smooth(0.0, 0.03, np.minimum(fu, 1 - fu))
+    a = col((0.72, 0.63, 0.3), n)
+    a = mix(a, col((0.84, 0.77, 0.47), n), chev * 0.75)
+    a = mix(a, col((0.62, 0.52, 0.22), n), lane * 0.5)
+    a *= (0.88 + 0.14 * fbm(s, n, 1.8, lo=2))[..., None]
+    a = mix(a, col((0.42, 0.33, 0.14), n), drips(s + 1, n) * 0.45)
+    return a, chev * 0.06, 1.0
+
+
+def yellow_carpet(n, s=361):
+    fiber = fbm(s, n, 0.4, lo=200)
+    a = col((0.68, 0.58, 0.24), n) * (0.8 + 0.3 * fiber)[..., None]
+    damp = smooth(0.58, 0.85, fbm(s + 1, n, 2.5, lo=1))
+    a = mix(a, col((0.42, 0.35, 0.14), n), damp * 0.6)
+    return a, fiber * 0.3, 1.5
+
+
+def grass(n, s=371):
+    blades = fbm(s, n, 0.6, lo=120, aniso=(1, 0.3))
+    patch = fbm(s + 1, n, 2.2, lo=1.5)
+    a = mix(col((0.08, 0.2, 0.05), n), col((0.2, 0.36, 0.1), n), blades)
+    a = mix(a, col((0.25, 0.22, 0.1), n), smooth(0.65, 0.85, patch) * 0.5)
+    return a, blades * 0.6, 3.0
+
+
+def wall_white_green(n, s=381):
+    """Muro del jardín: aplanado blanco sucio por la lluvia."""
+    m = fbm(s, n, 2.0, lo=2)
+    a = col((0.76, 0.76, 0.72), n) * (0.9 + 0.1 * m[..., None])
+    a = mix(a, col((0.35, 0.36, 0.3), n), drips(s + 1, n, 0.2) * 0.6)
+    a = mix(a, col((0.25, 0.3, 0.18), n), smooth(0.7, 0.9, fbm(s + 2, n, 2.4, lo=1)) * (coords(n)[1]) * 0.6)
+    return a, m * 0.2, 2.0
+
+
 SURFACES = {
     "concrete_wall": concrete_wall,
     "concrete_floor": concrete_floor,
@@ -366,6 +591,25 @@ SURFACES = {
     "tent_stripes": tent_stripes,
     "stage_floor": stage_floor,
     "acoustic_panels": acoustic_panels,
+    "white_paint": white_paint,
+    "ceiling_white": ceiling_white,
+    "floor_tile_grey": floor_tile_grey,
+    "stone_slate": stone_slate,
+    "wood_warm": wood_warm,
+    "bath_tile": bath_tile,
+    "red_paint": red_paint,
+    "bunker_plaster": bunker_plaster,
+    "stripes_redblue": stripes_redblue,
+    "sky_wall": sky_wall,
+    "asphalt": asphalt,
+    "tile_white_black": tile_white_black,
+    "eyes_wall": eyes_wall,
+    "hotel_pale": hotel_pale,
+    "red_carpet": red_carpet,
+    "yellow_chevron": yellow_chevron,
+    "yellow_carpet": yellow_carpet,
+    "grass": grass,
+    "wall_white_green": wall_white_green,
 }
 
 

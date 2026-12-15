@@ -81,6 +81,7 @@ namespace Sotano6.Core
             PlayerPrefs.SetString(EscapeLastClownKey, run.ClownId);
             PlayerPrefs.Save();
             _escapeRun = run;
+            HouseArea.SetNight(seed); // temas de los cuartos del búnker de esta noche
 
             EscapePickWake(rng, null, '\0', out var area, out var cell, out var roomName);
             EscapePlaceItem(rng, EscapeRun.FrontKey, "Llave de la puerta principal", new Color(1f, 0.78f, 0.2f), area.Id, area.At(cell));

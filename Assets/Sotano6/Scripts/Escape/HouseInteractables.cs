@@ -164,4 +164,25 @@ namespace Sotano6.Escape
             GameUI.Toast("Está cerrada con llave. Busca la llave de la puerta principal");
         }
     }
+
+    /// <summary>Luz de fuego (chimenea, velas): sube y baja suave.</summary>
+    [RequireComponent(typeof(Light))]
+    public class FireFlicker : MonoBehaviour
+    {
+        Light _light;
+        float _base, _seed;
+
+        void Awake()
+        {
+            _light = GetComponent<Light>();
+            _base = _light.intensity;
+            _seed = Random.value * 100f;
+        }
+
+        void Update()
+        {
+            float n = Mathf.PerlinNoise(_seed, Time.time * 6f);
+            _light.intensity = _base * (0.7f + 0.5f * n);
+        }
+    }
 }
