@@ -168,6 +168,8 @@ namespace Sotano6.Core
             Power.ResetForFloor(0.7f, enabled: false);
 
             _player.Teleport(playerPos, yaw);
+            // El susto gira la cámara hacia el payaso; al despertar tiene que volver a mirar al frente.
+            _player.Cam.transform.localRotation = Quaternion.identity;
             if (_escapeClownArea == area.Id)
                 EscapeSpawnClown(EscapeFarCell(FloorBuilder.WorldToCell(playerPos), 4), clownGrace);
             GetComponent<TensionDirector>().ResetForFloor();
