@@ -81,7 +81,6 @@ namespace Sotano6.Core
             PlayerPrefs.SetString(EscapeLastClownKey, run.ClownId);
             PlayerPrefs.Save();
             _escapeRun = run;
-            HouseArea.SetNight(seed); // temas de los cuartos del búnker de esta noche
 
             EscapePickWake(rng, null, '\0', out var area, out var cell, out var roomName);
             EscapePlaceItem(rng, EscapeRun.FrontKey, "Llave de la puerta principal", new Color(1f, 0.78f, 0.2f), area.Id, area.At(cell));
@@ -124,7 +123,7 @@ namespace Sotano6.Core
             var options = new List<(HouseArea, HouseRoom)>();
             foreach (var a in HouseArea.All)
                 foreach (var r in a.Rooms.Values)
-                    if (r.Type != RoomType.Hall && !(a.Id == avoidArea && r.Key == avoidRoom)) options.Add((a, r));
+                    if (!a.NoItems && r.Type != RoomType.Hall && r.Type != RoomType.Tunnel && !(a.Id == avoidArea && r.Key == avoidRoom)) options.Add((a, r));
             var (pa, pr) = options[rng.Next(options.Count)];
             var cells = pa.CellsOf(pr.Key);
             var c = cells[rng.Next(cells.Count)];

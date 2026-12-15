@@ -26,7 +26,9 @@ namespace Sotano6.Escape
     [AutoStaticsCleanup]
     public static partial class Characters
     {
-        public static readonly CharacterDef[] All =
+        // Sin readonly y con "new CharacterDef[]" explícito: el generador de AutoStaticsCleanup
+        // no admite un readonly con inicializador ni la forma corta "= { ... }".
+        public static CharacterDef[] All = new CharacterDef[]
         {
             new CharacterDef { Id = "fede", Name = "Fede", Speed = 3, Stealth = 3, Stamina = 3, Battery = 3, Strength = 3,
                 Perk = Perk.KnowsHouse, PerkName = "Conoce la casa", PerkText = "Siempre sabe en qué cuarto está y dónde quedaron las cosas que soltó." },

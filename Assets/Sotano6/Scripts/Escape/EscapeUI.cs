@@ -1,7 +1,7 @@
+using Unity.Scripting.LifecycleManagement;
 using Sotano6.AI;
 using Sotano6.Core;
 using Sotano6.Generation;
-using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace Sotano6.Escape

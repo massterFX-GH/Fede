@@ -31,10 +31,19 @@ namespace Sotano6.Generation
 
         static readonly Dictionary<string, Set> Sets = new Dictionary<string, Set>
         {
-            { "casa", new Set("wallpaper_house", "wood_floor", "plaster_ceiling", 0.1f, 0.35f) },
+            // La casa de Fede como es de verdad: muros blancos, porcelanato gris abajo y duela de encino arriba.
+            { "casa", new Set("fede_wall", "fede_porcelain", "fede_ceiling", 0.15f, 0.55f) },
+            { "fede_baja", new Set("fede_wall", "fede_porcelain", "fede_ceiling", 0.15f, 0.55f) },
+            { "fede_alta", new Set("fede_wall", "fede_oak", "fede_ceiling", 0.15f, 0.4f) },
+            { "fede_azotea", new Set("fede_wall", "red_roof", "fede_ceiling", 0.1f, 0.3f) },
+            { "fede_patio", new Set("brick_grid", "lawn", "fede_ceiling", 0.1f, 0.05f) },
+            { "fede_sotano", new Set("concrete_wall", "mud_floor", "concrete_wall", 0.1f, 0.3f) },
+            { "backrooms", new Set("backrooms_wallpaper", "backrooms_carpet", "ceiling_tiles", 0.1f, 0.05f, 1.15f) },
+            { "piscinas", new Set("pool_tile", "pool_tile", "pool_tile", 0.6f, 0.7f, 1.1f) },
             { "sotano", new Set("concrete_wall", "concrete_floor", "ceiling_tiles", 0.1f, 0.3f) },
             { "tuneles", new Set("brick", "mud_floor", "concrete_wall", 0.2f, 0.45f) },
-            { "hospital", new Set("hospital_tiles", "checker_floor", "ceiling_tiles", 0.55f, 0.5f) },
+            // Sótano 6 del hospital DMD: muros azul petróleo gastados con franja clara (videos "Bajamos al Sótano 6").
+            { "hospital", new Set("hospital_teal", "checker_floor", "ceiling_tiles", 0.3f, 0.5f) },
             { "edificio", new Set("plaster_cracked", "concrete_floor", "ceiling_tiles", 0.08f, 0.25f) },
             { "hotel", new Set("hotel_wallpaper", "hotel_carpet", "plaster_ceiling", 0.12f, 0.05f, 1.9f) },
             { "alfa", new Set("metal_panels", "concrete_floor", "metal_panels", 0.45f, 0.35f) },
@@ -81,18 +90,9 @@ namespace Sotano6.Generation
         {
             Sets.TryGetValue(s.id, out var set);
             string texName = surface == Surface.Wall ? set.wall : surface == Surface.Floor ? set.floor : set.ceiling;
-            float smooth = surface == Surface.Floor ? set.floorSmooth : surface == Surface.Wall ? set.wallSmooth : 0.05f;
-            return ByTexture(texName, meters, fallback, smooth, set.gain, s.id + "_" + surface);
-        }
-
-        /// <summary>
-        /// Material con una textura por nombre (Resources/Sotano6/Textures/&lt;nombre&gt;), del tamaño dado en metros.
-        /// Si la textura no está, color liso <paramref name="fallback"/>.
-        /// </summary>
-        public static Material ByTexture(string texName, Vector2 meters, Color fallback, float smooth = 0.15f, float gain = 1f, string keyPrefix = null)
-        {
             var albedo = Tex(texName);
-            string key = $"{keyPrefix ?? texName}_{meters.x:0.0}x{meters.y:0.0}_{(albedo != null ? texName : "liso_" + ColorUtility.ToHtmlStringRGB(fallback))}";
+            float smooth = surface == Surface.Floor ? set.floorSmooth : surface == Surface.Wall ? set.wallSmooth : 0.05f;
+            string key = $"{s.id}_{surface}_{meters.x:0.0}x{meters.y:0.0}_{(albedo != null ? texName : "liso")}";
             if (Cache.TryGetValue(key, out var m) && m != null) return m;
 
             if (albedo == null)
@@ -101,7 +101,7 @@ namespace Sotano6.Generation
             }
             else
             {
-                if (gain <= 0f) gain = 1f;
+                float gain = set.gain <= 0f ? 1f : set.gain;
                 m = new Material(Lit) { name = "S6_" + key };
                 var tint = new Color(gain, gain, gain, 1f);
                 m.color = tint;

@@ -255,7 +255,7 @@ namespace Sotano6.Generation
             return best < 0 ? text : text.Substring(0, best) + "\n" + text.Substring(best + 1);
         }
 
-        static TextMesh Text(Transform parent, string text, Vector3 pos, Quaternion rot, Color color, float size)
+        internal static TextMesh Text(Transform parent, string text, Vector3 pos, Quaternion rot, Color color, float size)
         {
             var go = new GameObject("Pintada");
             go.transform.SetParent(parent, false);
