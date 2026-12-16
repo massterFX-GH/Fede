@@ -42,6 +42,7 @@ namespace Sotano6.EditorTools
             var mi = (ModelImporter)assetImporter;
             var src = mi.importedTakeInfos;
             if (src == null || src.Length == 0) return;
+            bool humanoid = mi.animationType == ModelImporterAnimationType.Human;
             var clips = new List<ModelImporterClipAnimation>();
             foreach (var take in src)
             {
@@ -58,7 +59,15 @@ namespace Sotano6.EditorTools
                 };
                 foreach (var l in Loops) if (n.Contains(l)) c.loopTime = true;
                 c.lockRootRotation = false;
-                c.keepOriginalPositionY = true;
+                if (humanoid)
+                {
+                    // Altura del cuerpo según los pies, no la original del archivo
+                    // (las tomas de Duffy guardan la cadera a 10 m: a Beta lo mandaban al cielo).
+                    c.keepOriginalPositionY = false;
+                    c.heightFromFeet = true;
+                    c.lockRootHeightY = true;
+                }
+                else c.keepOriginalPositionY = true;
                 clips.Add(c);
             }
             if (clips.Count > 0) mi.clipAnimations = clips.ToArray();
@@ -72,7 +81,8 @@ namespace Sotano6.EditorTools
             bool normal = n.EndsWith("_n");
             ti.textureType = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
             ti.sRGBTexture = !normal && !n.EndsWith("_ms");
-            ti.wrapMode = TextureWrapMode.Clamp;
+            // Las de Beta (_4_/_5_MIGK*) vienen con UV en otra casilla: con Clamp salía de un solo color.
+            ti.wrapMode = n.Contains("MIGK") ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
             ti.mipmapEnabled = true;
             ti.anisoLevel = 2;
             ti.maxTextureSize = 2048;

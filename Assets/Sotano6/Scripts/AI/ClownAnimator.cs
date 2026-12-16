@@ -41,6 +41,10 @@ namespace Sotano6.AI
         Transform _head;
         Transform _lookCam;
         float _catchStart;
+        GameObject _model;
+        Animator _animator;
+        int _groundFrames = -1;
+        float _groundHeight;
 
         public bool HasCatch => _clips[(int)Role.Catch] != null;
 
@@ -67,6 +71,8 @@ namespace Sotano6.AI
             var animator = model.GetComponentInChildren<Animator>();
             if (animator == null) animator = model.AddComponent<Animator>();
             _head = FindHead(model, animator);
+            _model = model;
+            _animator = animator;
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
 
@@ -93,6 +99,49 @@ namespace Sotano6.AI
             _lastPos = transform.position;
             Weights();
             return true;
+        }
+
+        /// <summary>
+        /// Apoya los pies en el piso con la pose ya animada (se hace en los primeros cuadros):
+        /// la caja del modelo en reposo no sirve, porque las animaciones cambian la altura de la cadera.
+        /// </summary>
+        public void GroundFeet(float height)
+        {
+            _groundHeight = height;
+            _groundFrames = 2;
+            if (_animator != null) _animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        }
+
+        void TickGround()
+        {
+            if (_groundFrames < 0 || --_groundFrames > 0) return;
+            _groundFrames = -1;
+            if (_animator != null) _animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+            if (_animator != null && _animator.isHuman)
+            {
+                // Humanoide: el tobillo queda a ~4.5 % de la altura del payaso sobre el piso.
+                var l = _animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+                var r = _animator.GetBoneTransform(HumanBodyBones.RightFoot);
+                if (l != null && r != null)
+                {
+                    float ankle = Mathf.Min(l.position.y, r.position.y);
+                    _model.transform.position += Vector3.up * (transform.position.y + _groundHeight * 0.045f - ankle);
+                    return;
+                }
+            }
+            float min = float.PositiveInfinity;
+            var baked = new Mesh();
+            foreach (var smr in _model.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                if (!smr.enabled || smr.sharedMesh == null) continue;
+                smr.BakeMesh(baked, true);
+                var tr = smr.transform;
+                var verts = baked.vertices;
+                for (int i = 0; i < verts.Length; i += 3)
+                    min = Mathf.Min(min, (tr.position + tr.rotation * verts[i]).y);
+            }
+            Destroy(baked);
+            if (!float.IsInfinity(min)) _model.transform.position += Vector3.up * (transform.position.y - min);
         }
 
         static Transform FindHead(GameObject model, Animator animator)
@@ -135,6 +184,7 @@ namespace Sotano6.AI
         void LateUpdate()
         {
             if (!_graph.IsValid()) return;
+            TickGround();
             if (_catching && Time.unscaledTime - _catchStart > 3f)
             {
                 // Si el payaso sigue en escena después del susto, vuelve a moverse normal.

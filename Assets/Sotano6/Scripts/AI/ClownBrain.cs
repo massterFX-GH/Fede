@@ -452,11 +452,11 @@ namespace Sotano6.AI
                 // En el susto se le tiene que ver la cara: los altos se quedan a 1.4 m (pegados solo se ve el torso)
                 // y los bajitos (Mini Mini) saltan a la cara del jugador.
                 float drop = _player.Cam.transform.position.y - (transform.position.y + profile.eyeHeight * profile.scale);
-                float minDist = drop > 0.4f ? 1.1f : 1.4f;
+                float minDist = drop > 0.4f ? 1.2f : 1.4f;
                 var pos = transform.position;
                 if (to.magnitude < minDist)
                     pos = new Vector3(_player.transform.position.x, pos.y, _player.transform.position.z) - to.normalized * minDist;
-                if (drop > 0.4f) pos.y += drop * 0.75f;
+                if (drop > 0.4f) pos.y += drop; // a la altura de los ojos: el susto lo inclina hacia abajo
                 transform.position = pos;
             }
             var anim = GetComponent<ClownAnimator>();

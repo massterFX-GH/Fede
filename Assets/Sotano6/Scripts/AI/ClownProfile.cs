@@ -196,6 +196,7 @@ namespace Sotano6.AI
                 clips.AddRange(Resources.LoadAll<AnimationClip>("Sotano6/Clowns/Rig/" + animFrom));
             var anim = go.AddComponent<ClownAnimator>();
             if (!anim.Setup(body, clips, scale)) Destroy(anim);
+            else anim.GroundFeet(modelHeight * scale);
             return go;
         }
 
