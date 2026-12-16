@@ -16,6 +16,9 @@ namespace Sotano6.Gameplay
 
         void LateUpdate()
         {
+            // El menú (OnGUI) deja la prueba de profundidad en "siempre" y en la versión web las pintadas
+            // se veían a través de los muros: antes de dibujar el cuadro se vuelve a "menor o igual".
+            Shader.SetGlobalFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.LessEqual);
             if (_renderer == null) return;
             if (_cam == null) _cam = Camera.main;
             if (_cam == null) return;
