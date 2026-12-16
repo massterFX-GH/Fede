@@ -23,7 +23,11 @@ namespace Sotano6.Escape
         GUIStyle _paper, _paperHead, _mapLabel, _mapTiny, _hudBox;
 
         /// <summary>Hay una pantalla de acertijos abierta: el jugador no se mueve.</summary>
-        public static bool Blocking => _instance != null && _instance._overlay != Overlay.None;
+        public static bool Blocking => _instance != null && (_instance._overlay != Overlay.None || Time.frameCount - _instance._blockFrame <= 1);
+
+        // Cuadro en que se vio abierta una nota o pantalla. Al cerrar con E, la tecla llega a la interfaz
+        // antes que al jugador: sin esto, la misma E volvía a abrir la nota que estabas mirando.
+        int _blockFrame = -10;
 
         /// <summary>Abre la nota de instrucciones (de frente o ya volteada en el mapa).</summary>
         public static void OpenIntroNote(bool map)
@@ -52,6 +56,7 @@ namespace Sotano6.Escape
 
         void CloseOverlay()
         {
+            _blockFrame = Time.frameCount;
             _overlay = Overlay.None;
             _padCallback = null;
             var gm = GameManager.Instance;
@@ -69,6 +74,9 @@ namespace Sotano6.Escape
             _mapTiny = new GUIStyle(_mapLabel) { fontSize = 11 };
             _hudBox = new GUIStyle(GUI.skin.label) { fontSize = 16, alignment = TextAnchor.UpperLeft, wordWrap = true };
             _hudBox.normal.textColor = new Color(1f, 1f, 1f, 0.92f);
+            // Con el ratón encima, la etiqueta usa el color "hover" del skin (casi blanco) y no se leía.
+            foreach (var s in new[] { _paper, _paperHead, _mapLabel, _mapTiny, _hudBox })
+                s.hover.textColor = s.active.textColor = s.focused.textColor = s.normal.textColor;
         }
 
         /// <summary>Se llama desde OnGUI mientras se juega una noche. Devuelve true si tapa la pantalla.</summary>
@@ -76,6 +84,7 @@ namespace Sotano6.Escape
         {
             if (_paper == null) BuildPuzzleStyles();
             var e = Event.current;
+            if (_overlay != Overlay.None || Sotano6.UI.GameUI.NoteOpen) _blockFrame = Time.frameCount;
 
             if (_overlay == Overlay.None)
             {
@@ -123,7 +132,7 @@ namespace Sotano6.Escape
 
             // Botón para ver la nota y el mapa (también en el teléfono).
             bool touch = GameInput.Instance != null && GameInput.Instance.TouchMode;
-            if (GUI.Button(new Rect(x + bw - 170, y + th + 8, 170, 44), touch ? "NOTA Y MAPA" : "NOTA (Tab) · MAPA (M)", new GUIStyle(_button) { fontSize = touch ? 18 : 14 }))
+            if (GUI.Button(new Rect(x + bw - 240, y + th + 8, 240, 44), touch ? "NOTA Y MAPA" : "NOTA (Tab) · MAPA (M)", new GUIStyle(_button) { fontSize = touch ? 18 : 14 }))
                 OpenIntroNote(false);
         }
 
@@ -146,7 +155,7 @@ namespace Sotano6.Escape
 
             bool touch = GameInput.Instance != null && GameInput.Instance.TouchMode;
             float by = r.yMax + 14;
-            if (GUI.Button(new Rect(w / 2 - 250, by, 240, 54), _mapSide ? "Voltear: instrucciones" : "Voltear: mapa", _button) || KeyPressed(KeyCode.Q) || KeyPressed(KeyCode.M))
+            if (GUI.Button(new Rect(w / 2 - 340, by, 330, 54), _mapSide ? "Voltear: instrucciones" : "Voltear: mapa", _button) || KeyPressed(KeyCode.Q) || KeyPressed(KeyCode.M))
             {
                 _mapSide = !_mapSide;
                 HorrorAudio.Play2D("sfx_recoger_objeto", 0.3f);
@@ -288,7 +297,7 @@ namespace Sotano6.Escape
             float bw = 92, gap = 12, pw = bw * 3 + gap * 4;
             float x0 = w / 2 - pw / 2, y0 = h * 0.1f;
             Fill(new Rect(x0 - 60, y0, pw + 120, 590), new Color(0.08f, 0.08f, 0.07f, 0.96f));
-            GUI.Label(new Rect(x0 - 60, y0 + 10, pw + 120, 36), "CANDADO DE LA PUERTA", _big);
+            GUI.Label(new Rect(x0 - 60, y0 + 10, pw + 120, 36), "CANDADO DE LA PUERTA", new GUIStyle(_big) { wordWrap = false, fontSize = 28 });
             string shown = _padEntry.PadRight(EscapePuzzles.CodeLength, '_');
             GUI.Label(new Rect(x0, y0 + 50, pw, 60), string.Join(" ", shown.ToCharArray()), _title);
             var hint = new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter, wordWrap = true };

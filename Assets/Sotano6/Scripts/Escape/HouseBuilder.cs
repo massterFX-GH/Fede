@@ -93,15 +93,22 @@ namespace Sotano6.Escape
             var itemCells = new HashSet<Vector2Int>();
             foreach (var it in run.Items)
                 if (it.Area == area.Id && !it.Held && !it.Used) itemCells.Add(FloorBuilder.WorldToCell(it.Position));
-            EscapePuzzles.ReserveCells(run, area, itemCells);
+            // Celdas de los papeles y del aparato: ahí no va ningún mueble (ni chico) pegado a la pared.
+            var clueCells = new HashSet<Vector2Int>();
+            EscapePuzzles.ReserveCells(run, area, clueCells);
+            itemCells.UnionWith(clueCells);
 
             var furniture = new GameObject("Muebles").transform;
             furniture.SetParent(root, false);
-            foreach (var room in area.Rooms.Values) Furnish(area, room, layout, furniture, built, rng, taken, itemCells);
+            foreach (var room in area.Rooms.Values) Furnish(area, room, layout, furniture, built, rng, taken, itemCells, clueCells);
 
             var items = new List<Vector3>();
             foreach (var it in run.Items)
                 if (it.Area == area.Id && !it.Held && !it.Used) items.Add(it.Position);
+            // Los papeles (y la nota del inicio) y el aparato tampoco deben quedar tapados por muebles.
+            foreach (var c in run.Clues)
+                if (c.Area == area.Id) items.Add(c.Position);
+            if (run.Station != null && run.Station.Area == area.Id) items.Add(run.Station.Position);
             var decor = new GameObject("Detalles de la casa real").transform;
             decor.SetParent(root, false);
             foreach (var room in area.Rooms.Values) Dress(area, room, layout, decor, rng, taken, items);
@@ -245,12 +252,12 @@ namespace Sotano6.Escape
             || p == HouseProp.SofaL || p == HouseProp.FedeBed || p == HouseProp.GamerDesk || p == HouseProp.PoufFuton;
 
         static void Furnish(HouseArea area, HouseRoom room, FloorLayout l, Transform parent, BuiltFloor built,
-            System.Random rng, HashSet<(Vector2Int, Dir)> taken, HashSet<Vector2Int> itemCells)
+            System.Random rng, HashSet<(Vector2Int, Dir)> taken, HashSet<Vector2Int> itemCells, HashSet<Vector2Int> clueCells)
         {
             var slots = new List<(Vector2Int cell, Dir side)>();
             foreach (var c in area.CellsOf(room.Key))
                 foreach (var d in DirUtil.Cardinals)
-                    if (!l.IsOpen(c, d) && !taken.Contains((c, d))) slots.Add((c, d));
+                    if (!l.IsOpen(c, d) && !taken.Contains((c, d)) && !clueCells.Contains(c)) slots.Add((c, d));
             // Barajar.
             for (int i = slots.Count - 1; i > 0; i--)
             {

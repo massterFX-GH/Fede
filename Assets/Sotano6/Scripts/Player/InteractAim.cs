@@ -24,7 +24,7 @@ namespace Sotano6.Player
             range = Mathf.Max(range, MinRange);
 
             // 1) Lo que está justo en la mira.
-            if (Physics.Raycast(ray, out var hit, range, ~0, QueryTriggerInteraction.Collide))
+            if (RaycastIgnoringPlayer(ray, range, QueryTriggerInteraction.Collide, out var hit))
             {
                 var direct = hit.collider.GetComponentInParent<Interactable>();
                 if (direct != null && direct.isActiveAndEnabled) return direct;
@@ -63,12 +63,35 @@ namespace Sotano6.Player
             return best;
         }
 
+        static RaycastHit[] _hits;
+
+        /// <summary>
+        /// Como Physics.Raycast, pero sin chocar con el propio jugador: al mirar hacia abajo el rayo
+        /// salía de la cámara y pegaba en la cápsula del jugador, y no se podía usar nada del piso.
+        /// </summary>
+        static bool RaycastIgnoringPlayer(Ray ray, float maxDistance, QueryTriggerInteraction triggers, out RaycastHit best)
+        {
+            if (_hits == null) _hits = new RaycastHit[32];
+            int n = Physics.RaycastNonAlloc(ray, _hits, maxDistance, ~0, triggers);
+            best = default;
+            float bestDist = float.MaxValue;
+            for (int i = 0; i < n; i++)
+            {
+                var h = _hits[i];
+                if (h.collider == null || h.distance >= bestDist) continue;
+                if (h.collider.GetComponentInParent<PlayerController>() != null) continue;
+                best = h;
+                bestDist = h.distance;
+            }
+            return bestDist < float.MaxValue;
+        }
+
         static bool Visible(Vector3 from, Vector3 target, Interactable it)
         {
             var d = target - from;
             float len = d.magnitude;
             if (len < 0.1f) return true;
-            if (!Physics.Raycast(from, d / len, out var hit, len - 0.05f, ~0, QueryTriggerInteraction.Ignore)) return true;
+            if (!RaycastIgnoringPlayer(new Ray(from, d / len), len - 0.05f, QueryTriggerInteraction.Ignore, out var hit)) return true;
             // Chocó con el propio objeto (o con algo suyo): se ve.
             return hit.collider.GetComponentInParent<Interactable>() == it;
         }
