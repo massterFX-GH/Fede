@@ -51,6 +51,15 @@ namespace Sotano6.AI
                 m = new Material(_lit) { name = "S6_payaso_" + key };
                 m.SetTexture("_BaseMap", albedo);
                 m.SetColor("_BaseColor", Color.white);
+                if (key.ToLowerInvariant().Contains("hair"))
+                {
+                    // Pelo en tarjetas: la transparencia viene en el alfa del color. Sin esto sale como un bloque sólido.
+                    m.SetFloat("_AlphaClip", 1f);
+                    m.SetFloat("_Cutoff", 0.4f);
+                    m.EnableKeyword("_ALPHATEST_ON");
+                    m.SetFloat("_Cull", 0f);
+                    m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+                }
                 var normal = Tex(key + "_n");
                 if (normal != null)
                 {

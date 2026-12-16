@@ -172,6 +172,16 @@ namespace Sotano6.AI
             foreach (var col in body.GetComponentsInChildren<Collider>()) col.enabled = false;
             body.transform.localRotation = Quaternion.Euler(0f, modelYaw, 0f);
             ClownLook.Apply(body);
+            // Rig humanoide: lo que cuelga de los controles del rig y no de un hueso (los ojos de Duffy)
+            // ya no recibe animación y se quedaría flotando. Se pega al hueso de la cabeza.
+            var bodyAnim = body.GetComponentInChildren<Animator>();
+            if (bodyAnim != null && bodyAnim.isHuman)
+            {
+                var head = bodyAnim.GetBoneTransform(HumanBodyBones.Head);
+                if (head != null)
+                    foreach (var mr in body.GetComponentsInChildren<MeshRenderer>(true))
+                        mr.transform.SetParent(head, true);
+            }
 
             var b = RendererBounds(body);
             if (b.size.y > 0.01f && modelHeight > 0f)
