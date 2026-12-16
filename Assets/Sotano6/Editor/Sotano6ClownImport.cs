@@ -6,7 +6,7 @@ namespace Sotano6.EditorTools
 {
     /// <summary>
     /// Importación automática de los payasos con rig (Resources/Sotano6/Clowns/Rig/*.fbx):
-    /// rig genérico, sin bailes largos que no se usan, y quieto/caminar/correr en bucle.
+    /// rig genérico (humanoide para Duffy y Beta), sin bailes largos que no se usan, y quieto/caminar/correr en bucle.
     /// Texturas de Clowns/Tex: *_n son normales y *_ms son datos (sin sRGB).
     /// </summary>
     public class Sotano6ClownImport : AssetPostprocessor
@@ -15,13 +15,18 @@ namespace Sotano6.EditorTools
         static bool IsClownTex(string path) => path.Replace('\\', '/').Contains("Sotano6/Clowns/Tex/");
 
         static readonly string[] Loops = { "idle", "walk", "run", "crawl", "standing", "looking", "crouch", "breath" };
+        // Rig humanoide: así Beta (The Clown, sin animaciones propias) puede usar las de Duffy.
+        static readonly string[] Humanoid = { "Duffy", "Beta" };
         static readonly string[] Skip = { "thriller", "tempmotion" };
 
         void OnPreprocessModel()
         {
             if (!IsRig(assetPath)) return;
             var mi = (ModelImporter)assetImporter;
-            mi.animationType = ModelImporterAnimationType.Generic;
+            string file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
+            mi.animationType = System.Array.IndexOf(Humanoid, file) >= 0
+                ? ModelImporterAnimationType.Human
+                : ModelImporterAnimationType.Generic;
             mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             mi.importAnimation = true;
             mi.importCameras = false;

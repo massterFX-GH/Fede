@@ -33,6 +33,8 @@ namespace Sotano6.AI
         public float modelHeight = 1.9f;
         [Tooltip("Modelos con rig: giro en grados si el modelo no mira hacia adelante (+Z).")]
         public float modelYaw = 0f;
+        [Tooltip("Modelos con rig humanoide: id de otro payaso del que toma las animaciones que le falten (ej. Beta usa las de Duffy).")]
+        public string animFrom = "";
 
         [Header("Velocidades (m/s)")]
         public float patrolSpeed = 1.8f;
@@ -111,7 +113,9 @@ namespace Sotano6.AI
 
             var beta = Make("Beta", "Beta", ClownRule.Summon, new Color(0.25f, 0.05f, 0.35f));
             beta.scale = 1.3f;
-            beta.eyeHeight = 2.3f;
+            beta.eyeHeight = 1.7f;
+            beta.modelHeight = 1.8f;
+            beta.animFrom = "Duffy";
             beta.chaseSpeed = 5f;
             beta.sightRange = 18f;
             beta.sightHalfAngle = 75f;
@@ -177,7 +181,9 @@ namespace Sotano6.AI
             body.transform.position += new Vector3(off.x, go.transform.position.y - b.min.y, off.z);
             go.transform.localScale = Vector3.one * scale;
 
-            var clips = Resources.LoadAll<AnimationClip>(RigPath);
+            var clips = new List<AnimationClip>(Resources.LoadAll<AnimationClip>(RigPath));
+            if (!string.IsNullOrEmpty(animFrom))
+                clips.AddRange(Resources.LoadAll<AnimationClip>("Sotano6/Clowns/Rig/" + animFrom));
             var anim = go.AddComponent<ClownAnimator>();
             if (!anim.Setup(body, clips, scale)) Destroy(anim);
             return go;
