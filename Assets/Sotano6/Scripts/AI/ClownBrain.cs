@@ -449,15 +449,18 @@ namespace Sotano6.AI
             if (to.sqrMagnitude > 0.0001f)
             {
                 transform.rotation = Quaternion.LookRotation(to);
-                // En el susto se le tiene que ver la cara: los payasos con rig se abalanzan hacia la cámara
-                // (si atrapan pegados solo se ve su torso) y a los bajitos (Mini Mini) solo se les vería la coronilla.
+                // En el susto se le tiene que ver la cara: los altos se quedan a 1.4 m (pegados solo se ve el torso)
+                // y los bajitos (Mini Mini) saltan a la cara del jugador.
                 float drop = _player.Cam.transform.position.y - (transform.position.y + profile.eyeHeight * profile.scale);
-                float minDist = Mathf.Max(1.4f, drop / Mathf.Tan(30f * Mathf.Deg2Rad));
+                float minDist = drop > 0.4f ? 1.1f : 1.4f;
+                var pos = transform.position;
                 if (to.magnitude < minDist)
-                    transform.position = new Vector3(_player.transform.position.x, transform.position.y, _player.transform.position.z) - to.normalized * minDist;
+                    pos = new Vector3(_player.transform.position.x, pos.y, _player.transform.position.z) - to.normalized * minDist;
+                if (drop > 0.4f) pos.y += drop * 0.75f;
+                transform.position = pos;
             }
             var anim = GetComponent<ClownAnimator>();
-            if (anim != null) anim.PlayCatch();
+            if (anim != null) anim.PlayCatch(_player.IsHidden ? null : _player.Cam.transform);
             GameManager.Instance.OnClownCatch(this);
         }
 

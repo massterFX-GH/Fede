@@ -38,6 +38,9 @@ namespace Sotano6.AI
         bool _catching;
         float _walkRunBlend;
         float _moveBlend;
+        Transform _head;
+        Transform _lookCam;
+        float _catchStart;
 
         public bool HasCatch => _clips[(int)Role.Catch] != null;
 
@@ -63,6 +66,7 @@ namespace Sotano6.AI
 
             var animator = model.GetComponentInChildren<Animator>();
             if (animator == null) animator = model.AddComponent<Animator>();
+            _head = FindHead(model, animator);
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
 
@@ -91,11 +95,34 @@ namespace Sotano6.AI
             return true;
         }
 
-        /// <summary>Animación del susto, cuando atrapa al jugador.</summary>
-        public void PlayCatch()
+        static Transform FindHead(GameObject model, Animator animator)
+        {
+            if (animator != null && animator.isHuman)
+            {
+                var h = animator.GetBoneTransform(HumanBodyBones.Head);
+                if (h != null) return h;
+            }
+            Transform neck = null;
+            foreach (var t in model.GetComponentsInChildren<Transform>(true))
+            {
+                string n = t.name.ToLowerInvariant();
+                if (n.Contains("end") || n.Contains("top")) continue;
+                if (n.Contains("head")) return t;
+                if (neck == null && n.Contains("neck")) neck = t;
+            }
+            return neck;
+        }
+
+        /// <summary>
+        /// Animación del susto, cuando atrapa al jugador. Si se pasa la cámara del jugador,
+        /// la cámara sigue la cara del payaso mientras dura el susto.
+        /// </summary>
+        public void PlayCatch(Transform lookCam = null)
         {
             if (!_graph.IsValid() || _catching) return;
             _catching = true;
+            _lookCam = lookCam;
+            _catchStart = Time.unscaledTime;
             if (!HasCatch) return;
             var p = _playables[(int)Role.Catch];
             p.SetTime(0);
@@ -108,6 +135,20 @@ namespace Sotano6.AI
         void LateUpdate()
         {
             if (!_graph.IsValid()) return;
+            if (_catching && Time.unscaledTime - _catchStart > 3f)
+            {
+                // Si el payaso sigue en escena después del susto, vuelve a moverse normal.
+                _catching = false;
+                _catchWeight = 0f;
+                _lookCam = null;
+            }
+            if (_catching && _lookCam != null && _head != null && Time.unscaledTime - _catchStart < 1.5f)
+            {
+                // La cámara del jugador se queda clavada en la cara del payaso durante el susto.
+                var to = _head.position + Vector3.up * 0.03f - _lookCam.position;
+                if (to.sqrMagnitude > 0.0001f)
+                    _lookCam.rotation = Quaternion.Slerp(_lookCam.rotation, Quaternion.LookRotation(to), 1f - Mathf.Exp(-Time.unscaledDeltaTime * 20f));
+            }
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
 
