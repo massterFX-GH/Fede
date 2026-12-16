@@ -1,0 +1,160 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
+
+namespace Sotano6.AI
+{
+    /// <summary>
+    /// Anima un payaso con rig (FBX con animaciones en Resources/Sotano6/Clowns/Rig/&lt;id&gt;.fbx).
+    /// Elige sola la animación según lo rápido que se mueve el payaso: quieto, caminar o correr,
+    /// y el susto cuando atrapa al jugador. No necesita Animator Controller: usa Playables.
+    /// Las animaciones se reconocen por el nombre de la toma (idle, walk, run, catch, jumpscare, screamer...).
+    /// </summary>
+    public class ClownAnimator : MonoBehaviour
+    {
+        enum Role { Idle, Walk, Run, Catch }
+
+        static readonly string[][] Keywords =
+        {
+            new[] { "idle", "standing", "looking", "breath" },
+            new[] { "walk" },
+            new[] { "run", "crawl", "sprint" },
+            new[] { "catch", "jumpscare", "screamer", "scare", "attack" },
+        };
+
+        [Tooltip("Velocidad (m/s) a la que la animación de caminar se ve natural.")]
+        public float walkReference = 1.8f;
+        [Tooltip("Velocidad (m/s) a la que la animación de correr se ve natural.")]
+        public float runReference = 4.5f;
+
+        PlayableGraph _graph;
+        AnimationMixerPlayable _mixer;
+        readonly AnimationClipPlayable[] _playables = new AnimationClipPlayable[4];
+        readonly AnimationClip[] _clips = new AnimationClip[4];
+        Vector3 _lastPos;
+        float _speed;
+        float _catchWeight;
+        bool _catching;
+        float _walkRunBlend;
+        float _moveBlend;
+
+        public bool HasCatch => _clips[(int)Role.Catch] != null;
+
+        /// <summary>Monta el grafo de animación. Devuelve false si el modelo no trae animaciones utilizables.</summary>
+        public bool Setup(GameObject model, IList<AnimationClip> clips, float scale)
+        {
+            foreach (var clip in clips)
+            {
+                if (clip == null || clip.name.StartsWith("__preview__")) continue;
+                string n = clip.name.ToLowerInvariant();
+                for (int r = 0; r < Keywords.Length; r++)
+                {
+                    if (_clips[r] != null) continue;
+                    foreach (var k in Keywords[r])
+                        if (n.Contains(k)) { _clips[r] = clip; break; }
+                }
+            }
+            // Sin quieto usa caminar; sin correr, caminar más rápido; sin caminar, correr más lento.
+            if (_clips[(int)Role.Walk] == null) _clips[(int)Role.Walk] = _clips[(int)Role.Run];
+            if (_clips[(int)Role.Run] == null) _clips[(int)Role.Run] = _clips[(int)Role.Walk];
+            if (_clips[(int)Role.Idle] == null) _clips[(int)Role.Idle] = _clips[(int)Role.Walk];
+            if (_clips[(int)Role.Idle] == null) return false;
+
+            var animator = model.GetComponentInChildren<Animator>();
+            if (animator == null) animator = model.AddComponent<Animator>();
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+
+            // Las referencias de velocidad se escalan con el tamaño del payaso.
+            walkReference *= Mathf.Max(0.3f, scale);
+            runReference *= Mathf.Max(0.3f, scale);
+
+            _graph = PlayableGraph.Create("Payaso " + name);
+            _graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
+            _mixer = AnimationMixerPlayable.Create(_graph, 4);
+            for (int r = 0; r < 4; r++)
+            {
+                var clip = _clips[r] != null ? _clips[r] : _clips[(int)Role.Idle];
+                _playables[r] = AnimationClipPlayable.Create(_graph, clip);
+                _playables[r].SetApplyFootIK(false);
+                _graph.Connect(_playables[r], 0, _mixer, r);
+            }
+            // Cada uno empieza en un punto distinto para que no vayan sincronizados.
+            _playables[(int)Role.Idle].SetTime(Random.value * _clips[(int)Role.Idle].length);
+            _playables[(int)Role.Catch].Pause();
+            var output = AnimationPlayableOutput.Create(_graph, "Payaso", animator);
+            output.SetSourcePlayable(_mixer);
+            _graph.Play();
+            _lastPos = transform.position;
+            Weights();
+            return true;
+        }
+
+        /// <summary>Animación del susto, cuando atrapa al jugador.</summary>
+        public void PlayCatch()
+        {
+            if (!_graph.IsValid() || _catching) return;
+            _catching = true;
+            if (!HasCatch) return;
+            var p = _playables[(int)Role.Catch];
+            p.SetTime(0);
+            p.SetDuration(_clips[(int)Role.Catch].length);
+            p.Play();
+            _catchWeight = 1f;
+            Weights();
+        }
+
+        void LateUpdate()
+        {
+            if (!_graph.IsValid()) return;
+            float dt = Time.deltaTime;
+            if (dt <= 0f) return;
+
+            var delta = transform.position - _lastPos;
+            delta.y = 0f;
+            _lastPos = transform.position;
+            float instant = delta.magnitude / dt;
+            if (instant > 20f) instant = 0f; // teletransporte (Dindon) o reaparición
+            _speed = Mathf.Lerp(_speed, instant, 1f - Mathf.Exp(-dt * 8f));
+
+            float targetMove = Mathf.InverseLerp(0.15f, walkReference * 0.6f, _speed);
+            float targetRun = Mathf.InverseLerp(walkReference * 1.1f, runReference * 0.85f, _speed);
+            _moveBlend = Mathf.MoveTowards(_moveBlend, targetMove, dt * 4f);
+            _walkRunBlend = Mathf.MoveTowards(_walkRunBlend, targetRun, dt * 3f);
+
+            // Velocidad de reproducción acorde a la velocidad real, para que no "patine".
+            float walkRate = Mathf.Clamp(_speed / walkReference, 0.6f, 1.6f);
+            float runRate = Mathf.Clamp(_speed / runReference, 0.7f, 1.6f);
+            _playables[(int)Role.Walk].SetSpeed(walkRate);
+            _playables[(int)Role.Run].SetSpeed(runRate);
+
+            for (int r = 0; r < 3; r++) Loop(r);
+            Weights();
+        }
+
+        void Loop(int r)
+        {
+            var clip = _clips[r];
+            if (clip == null || clip.length <= 0f) return;
+            var p = _playables[r];
+            double t = p.GetTime();
+            if (t > clip.length) p.SetTime(t % clip.length);
+        }
+
+        void Weights()
+        {
+            float c = _catchWeight;
+            float move = _moveBlend * (1f - c);
+            _mixer.SetInputWeight((int)Role.Idle, (1f - _moveBlend) * (1f - c));
+            _mixer.SetInputWeight((int)Role.Walk, move * (1f - _walkRunBlend));
+            _mixer.SetInputWeight((int)Role.Run, move * _walkRunBlend);
+            _mixer.SetInputWeight((int)Role.Catch, c);
+        }
+
+        void OnDestroy()
+        {
+            if (_graph.IsValid()) _graph.Destroy();
+        }
+    }
+}

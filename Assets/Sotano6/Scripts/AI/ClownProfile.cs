@@ -23,12 +23,16 @@ namespace Sotano6.AI
         public string id = "Duffy";
         public string displayName = "Duffy";
         public ClownRule rule = ClownRule.None;
-        [Tooltip("Modelo del payaso. Si está vacío se busca Resources/Sotano6/Clowns/<id> y, si no existe, se usa uno provisional.")]
+        [Tooltip("Modelo del payaso. Si está vacío se busca Resources/Sotano6/Clowns/Rig/<id> (con rig y animaciones), luego Resources/Sotano6/Clowns/<id> y, si no existe, se usa uno provisional.")]
         public GameObject model;
         public Color placeholderColor = new Color(0.85f, 0.1f, 0.12f);
         public float scale = 1f;
         [Tooltip("Altura de los ojos: Mini Mini va en cuatro patas.")]
         public float eyeHeight = 1.8f;
+        [Tooltip("Modelos con rig: altura en metros a la que se ajusta el modelo (antes de 'scale').")]
+        public float modelHeight = 1.9f;
+        [Tooltip("Modelos con rig: giro en grados si el modelo no mira hacia adelante (+Z).")]
+        public float modelYaw = 0f;
 
         [Header("Velocidades (m/s)")]
         public float patrolSpeed = 1.8f;
@@ -86,6 +90,7 @@ namespace Sotano6.AI
             var mini = Make("MiniMini", "Mini Mini", ClownRule.Mimic, new Color(0.12f, 0.2f, 0.7f));
             mini.eyeHeight = 0.9f;
             mini.scale = 0.9f;
+            mini.modelHeight = 1.15f;
             mini.chaseSpeed = 5.6f;
             mini.turnSpeed = 220f;
             mini.cornerSpeedFactor = 0.55f;
@@ -120,7 +125,11 @@ namespace Sotano6.AI
         /// <summary>Crea el payaso en la escena (modelo del perfil, de Resources o figura provisional).</summary>
         public GameObject Spawn(Vector3 position, Transform parent)
         {
-            var prefab = model != null ? model : Resources.Load<GameObject>("Sotano6/Clowns/" + id);
+            // Primero el modelo con rig y animaciones (Clowns/Rig/<id>), luego el modelo fijo (Clowns/<id>).
+            var prefab = model != null ? model : Resources.Load<GameObject>(RigPath);
+            if (prefab != null && prefab.GetComponentInChildren<SkinnedMeshRenderer>(true) != null)
+                return SpawnRigged(prefab, position, parent);
+            if (model == null) prefab = Resources.Load<GameObject>("Sotano6/Clowns/" + id);
             GameObject go;
             if (prefab != null)
             {
@@ -140,6 +149,47 @@ namespace Sotano6.AI
             go.transform.localScale = Vector3.one * scale;
             go.name = displayName;
             return go;
+        }
+
+        string RigPath => "Sotano6/Clowns/Rig/" + id;
+
+        /// <summary>
+        /// Payaso con rig y animaciones: el modelo va dentro de un objeto vacío (el que se mueve y gira),
+        /// ajustado a <see cref="modelHeight"/>, con los pies en el suelo y mirando hacia adelante.
+        /// </summary>
+        GameObject SpawnRigged(GameObject prefab, Vector3 position, Transform parent)
+        {
+            var go = new GameObject(displayName);
+            go.transform.SetParent(parent, false);
+            go.transform.position = position;
+
+            var body = Instantiate(prefab, go.transform, false);
+            body.name = "Modelo";
+            foreach (var col in body.GetComponentsInChildren<Collider>()) col.enabled = false;
+            body.transform.localRotation = Quaternion.Euler(0f, modelYaw, 0f);
+            ClownLook.Apply(body);
+
+            var b = RendererBounds(body);
+            if (b.size.y > 0.01f && modelHeight > 0f)
+                body.transform.localScale *= modelHeight / b.size.y;
+            b = RendererBounds(body);
+            var off = go.transform.position - b.center;
+            body.transform.position += new Vector3(off.x, go.transform.position.y - b.min.y, off.z);
+            go.transform.localScale = Vector3.one * scale;
+
+            var clips = Resources.LoadAll<AnimationClip>(RigPath);
+            var anim = go.AddComponent<ClownAnimator>();
+            if (!anim.Setup(body, clips, scale)) Destroy(anim);
+            return go;
+        }
+
+        static Bounds RendererBounds(GameObject g)
+        {
+            var rs = g.GetComponentsInChildren<Renderer>();
+            if (rs.Length == 0) return new Bounds(g.transform.position, Vector3.zero);
+            var b = rs[0].bounds;
+            for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
+            return b;
         }
 
         void BuildPlaceholder(Transform t)

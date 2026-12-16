@@ -97,7 +97,7 @@ namespace Sotano6.UI
             if (clown != null && gm.Player != null && !gm.Player.IsHidden)
             {
                 var cam = gm.Player.Cam.transform;
-                var head = clown.transform.position + Vector3.up * 1.9f;
+                var head = clown.transform.position + Vector3.up * (clown.profile != null ? clown.profile.eyeHeight * clown.profile.scale : 1.9f);
                 cam.rotation = Quaternion.LookRotation(head - cam.position);
             }
         }

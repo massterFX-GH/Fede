@@ -322,7 +322,7 @@ namespace Sotano6.AI
             bool playerInside = _player.IsHidden && _player.HiddenIn == _spotTarget;
             if (playerInside && (alwaysCatch || !_player.HoldingBreath))
             {
-                GameManager.Instance.OnClownCatch(this);
+                Catch();
                 return;
             }
 
@@ -442,12 +442,22 @@ namespace Sotano6.AI
             Investigate(pos);
         }
 
+        /// <summary>Atrapa al jugador: lo mira, hace su animación de susto y avisa al juego.</summary>
+        void Catch()
+        {
+            var to = Flat(_player.transform.position - transform.position);
+            if (to.sqrMagnitude > 0.0001f) transform.rotation = Quaternion.LookRotation(to);
+            var anim = GetComponent<ClownAnimator>();
+            if (anim != null) anim.PlayCatch();
+            GameManager.Instance.OnClownCatch(this);
+        }
+
         void TryCatch()
         {
             if (_player.IsHidden) return;
             var d = _player.transform.position - transform.position;
             if (Mathf.Abs(d.y) < 1.5f && Flat(d).magnitude < profile.catchDistance * profile.scale)
-                GameManager.Instance.OnClownCatch(this);
+                Catch();
         }
 
         void TickFootsteps()
