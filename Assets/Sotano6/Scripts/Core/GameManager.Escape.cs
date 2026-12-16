@@ -83,7 +83,10 @@ namespace Sotano6.Core
             _escapeRun = run;
 
             EscapePickWake(rng, null, '\0', out var area, out var cell, out var roomName);
-            EscapePlaceItem(rng, EscapeRun.FrontKey, "Llave de la puerta principal", new Color(1f, 0.78f, 0.2f), area.Id, area.At(cell));
+            float wakeYaw = (float)rng.NextDouble() * 360f;
+            // La nota de instrucciones cae enfrente de ti; los acertijos se reparten uno por zona.
+            var introPos = FloorBuilder.CellCenter(cell) + Quaternion.Euler(0f, wakeYaw, 0f) * Vector3.forward * 1.6f + Vector3.up * 0.02f;
+            EscapePuzzles.Setup(run, rng, area, introPos);
 
             // El payaso empieza en otra zona o lejos de ti.
             _escapeClownArea = rng.NextDouble() < 0.5 ? area.Id : EscapeOtherArea(area.Id, rng);
@@ -97,11 +100,13 @@ namespace Sotano6.Core
             _player.AddBattery(-1f);
             _player.AddBattery(0.65f);
 
-            EscapeBuild(area, FloorBuilder.CellCenter(cell) + Vector3.up * 0.05f, (float)rng.NextDouble() * 360f, 12f);
+            EscapeBuild(area, FloorBuilder.CellCenter(cell) + Vector3.up * 0.05f, wakeYaw, 12f);
+            // Mira un poco hacia abajo para ver la nota en el piso.
+            _player.SetPitch(30f);
             State = GameState.Playing;
             SetCursorLocked(true);
             GameUI.ShowTitle($"NOCHE {run.Night}", EscapeRun.HintFor(run.ClownId));
-            GameUI.Toast($"Despertaste en: {roomName}. Encuentra la llave y sal por la puerta principal");
+            GameUI.Toast($"Despertaste en: {roomName}. Hay una nota en el piso: léela");
         }
 
         /// <summary>Elige un cuarto donde despertar (distinto de <paramref name="avoidRoom"/>).</summary>
@@ -351,6 +356,7 @@ namespace Sotano6.Core
             run.EndTime = Time.time;
             var key = run.Item(EscapeRun.FrontKey);
             if (key != null) key.Used = true;
+            HorrorAudio.Play2D("sfx_porton_cochera", 0.8f);
             State = GameState.GameOver;
             Characters.AddEscape();
             SetCursorLocked(false);

@@ -93,6 +93,7 @@ namespace Sotano6.Escape
             var itemCells = new HashSet<Vector2Int>();
             foreach (var it in run.Items)
                 if (it.Area == area.Id && !it.Held && !it.Used) itemCells.Add(FloorBuilder.WorldToCell(it.Position));
+            EscapePuzzles.ReserveCells(run, area, itemCells);
 
             var furniture = new GameObject("Muebles").transform;
             furniture.SetParent(root, false);
@@ -109,6 +110,7 @@ namespace Sotano6.Escape
 
             foreach (var it in run.Items)
                 if (it.Area == area.Id && !it.Held && !it.Used) SpawnItem(it, root);
+            EscapePuzzles.Spawn(run, area, root);
             return built;
         }
 

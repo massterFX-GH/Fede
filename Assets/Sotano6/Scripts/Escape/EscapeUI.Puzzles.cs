@@ -1,0 +1,330 @@
+using System;
+using Sotano6.Audio;
+using Sotano6.Core;
+using Sotano6.Generation;
+using Sotano6.Player;
+using UnityEngine;
+
+namespace Sotano6.Escape
+{
+    /// <summary>
+    /// Pantallas de los acertijos: la nota de instrucciones (se voltea para ver el mapa), el candado de la
+    /// puerta principal y la lista de cerraduras en pantalla.
+    /// </summary>
+    public partial class EscapeUI
+    {
+        enum Overlay { None, Note, Padlock }
+
+        Overlay _overlay;
+        bool _mapSide;
+        float _overlayOpened;
+        string _padEntry = "";
+        Action<string> _padCallback;
+        GUIStyle _paper, _paperHead, _mapLabel, _mapTiny, _hudBox;
+
+        /// <summary>Hay una pantalla de acertijos abierta: el jugador no se mueve.</summary>
+        public static bool Blocking => _instance != null && _instance._overlay != Overlay.None;
+
+        /// <summary>Abre la nota de instrucciones (de frente o ya volteada en el mapa).</summary>
+        public static void OpenIntroNote(bool map)
+        {
+            var gm = GameManager.Instance;
+            if (gm == null) return;
+            var ui = Ensure(gm);
+            ui._overlay = Overlay.Note;
+            ui._mapSide = map;
+            ui._overlayOpened = Time.unscaledTime;
+            gm.SetCursorLocked(false);
+        }
+
+        /// <summary>Abre el candado de 3 números de la puerta principal.</summary>
+        public static void OpenPadlock(Action<string> onSubmit)
+        {
+            var gm = GameManager.Instance;
+            if (gm == null) return;
+            var ui = Ensure(gm);
+            ui._overlay = Overlay.Padlock;
+            ui._padEntry = "";
+            ui._padCallback = onSubmit;
+            ui._overlayOpened = Time.unscaledTime;
+            gm.SetCursorLocked(false);
+        }
+
+        void CloseOverlay()
+        {
+            _overlay = Overlay.None;
+            _padCallback = null;
+            var gm = GameManager.Instance;
+            if (gm != null && gm.State == GameManager.GameState.Playing) gm.SetCursorLocked(true);
+        }
+
+        void BuildPuzzleStyles()
+        {
+            _paper = new GUIStyle(GUI.skin.label) { fontSize = 19, wordWrap = true, alignment = TextAnchor.UpperLeft };
+            _paper.normal.textColor = new Color(0.14f, 0.1f, 0.08f);
+            _paperHead = new GUIStyle(_paper) { fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperCenter };
+            _paperHead.normal.textColor = new Color(0.5f, 0.06f, 0.05f);
+            _mapLabel = new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+            _mapLabel.normal.textColor = new Color(0.15f, 0.1f, 0.08f);
+            _mapTiny = new GUIStyle(_mapLabel) { fontSize = 11 };
+            _hudBox = new GUIStyle(GUI.skin.label) { fontSize = 16, alignment = TextAnchor.UpperLeft, wordWrap = true };
+            _hudBox.normal.textColor = new Color(1f, 1f, 1f, 0.92f);
+        }
+
+        /// <summary>Se llama desde OnGUI mientras se juega una noche. Devuelve true si tapa la pantalla.</summary>
+        bool DrawPuzzles(GameManager gm, EscapeRun run, float w, float h)
+        {
+            if (_paper == null) BuildPuzzleStyles();
+            var e = Event.current;
+
+            if (_overlay == Overlay.None)
+            {
+                DrawLocksHud(gm, run, w, h);
+                // Tab (o M) abre la nota con las instrucciones y el mapa.
+                if (run.IntroRead && e.type == EventType.KeyDown && (e.keyCode == KeyCode.Tab || e.keyCode == KeyCode.M))
+                {
+                    e.Use();
+                    OpenIntroNote(e.keyCode == KeyCode.M);
+                }
+                return false;
+            }
+
+            if (gm.State != GameManager.GameState.Playing)
+            {
+                CloseOverlay();
+                return false;
+            }
+            if (_overlay == Overlay.Note) DrawIntroNote(gm, run, w, h);
+            else DrawPadlock(run, w, h);
+            return true;
+        }
+
+        // ---------- Lista de cerraduras ----------
+
+        void DrawLocksHud(GameManager gm, EscapeRun run, float w, float h)
+        {
+            float bw = 330, x = w - bw - 18, y = 104;
+            if (!run.IntroRead)
+            {
+                Fill(new Rect(x, y, bw, 36), new Color(0f, 0f, 0f, 0.45f));
+                GUI.Label(new Rect(x + 10, y + 7, bw - 20, 26), "Lee la nota que está en el piso", _hudBox);
+                return;
+            }
+
+            var st = run.Station;
+            string candado = run.CodeOpen ? "Candado: ABIERTO" : "Candado: " + EscapePuzzles.CodeHint(run);
+            string seguro = st == null || st.Done ? "Seguro: ABIERTO" : $"Seguro: {st.PartsName} {st.Placed}/{st.Needed} en la {st.Name.ToLower()}";
+            string llave = run.Has(EscapeRun.FrontKey) ? "Llave: ¡la tienes!" : "Llave: sin encontrar";
+            string text = $"<b>PUERTA PRINCIPAL</b>\n{candado}\n{seguro}\n{llave}";
+            var style = new GUIStyle(_hudBox) { richText = true };
+            float th = style.CalcHeight(new GUIContent(text), bw - 20) + 14;
+            Fill(new Rect(x, y, bw, th), new Color(0f, 0f, 0f, 0.45f));
+            GUI.Label(new Rect(x + 10, y + 7, bw - 20, th), text, style);
+
+            // Botón para ver la nota y el mapa (también en el teléfono).
+            bool touch = GameInput.Instance != null && GameInput.Instance.TouchMode;
+            if (GUI.Button(new Rect(x + bw - 170, y + th + 8, 170, 44), touch ? "NOTA Y MAPA" : "NOTA (Tab) · MAPA (M)", new GUIStyle(_button) { fontSize = touch ? 18 : 14 }))
+                OpenIntroNote(false);
+        }
+
+        // ---------- Nota de instrucciones / mapa ----------
+
+        void DrawIntroNote(GameManager gm, EscapeRun run, float w, float h)
+        {
+            Fill(new Rect(0, 0, w, h), new Color(0f, 0f, 0f, 0.7f));
+            float pw = Mathf.Min(900, w - 60), ph = 560;
+            var r = new Rect(w / 2 - pw / 2, h / 2 - ph / 2 - 24, pw, ph);
+            Fill(r, new Color(0.87f, 0.83f, 0.72f));
+            Fill(new Rect(r.x, r.y, r.width, 6), new Color(0.55f, 0.1f, 0.08f));
+
+            if (!_mapSide)
+            {
+                GUI.Label(new Rect(r.x, r.y + 18, r.width, 36), "¿CÓMO SALIR DE LA CASA?", _paperHead);
+                GUI.Label(new Rect(r.x + 40, r.y + 66, r.width - 80, r.height - 90), EscapePuzzles.IntroText(run), _paper);
+            }
+            else DrawMap(gm, run, r);
+
+            bool touch = GameInput.Instance != null && GameInput.Instance.TouchMode;
+            float by = r.yMax + 14;
+            if (GUI.Button(new Rect(w / 2 - 250, by, 240, 54), _mapSide ? "Voltear: instrucciones" : "Voltear: mapa", _button) || KeyPressed(KeyCode.Q) || KeyPressed(KeyCode.M))
+            {
+                _mapSide = !_mapSide;
+                HorrorAudio.Play2D("sfx_recoger_objeto", 0.3f);
+            }
+            if ((GUI.Button(new Rect(w / 2 + 10, by, 240, 54), touch ? "Cerrar" : "Cerrar (E)", _button) ||
+                 KeyPressed(KeyCode.E) || KeyPressed(KeyCode.Escape) || KeyPressed(KeyCode.Tab)) &&
+                Time.unscaledTime - _overlayOpened > 0.25f)
+                CloseOverlay();
+        }
+
+        static bool KeyPressed(KeyCode k)
+        {
+            var e = Event.current;
+            if (e.type != EventType.KeyDown || e.keyCode != k) return false;
+            e.Use();
+            return true;
+        }
+
+        void DrawMap(GameManager gm, EscapeRun run, Rect r)
+        {
+            var area = gm.EscapeArea;
+            if (area == null) return;
+            GUI.Label(new Rect(r.x, r.y + 14, r.width * 0.68f, 34), "MAPA · " + area.Name.ToUpper(), _paperHead);
+
+            // Plano de la zona donde estás.
+            var mapR = new Rect(r.x + 24, r.y + 58, r.width * 0.64f, r.height - 82);
+            float cp = Mathf.Min(mapR.width / area.Width, mapR.height / area.Height);
+            float ox = mapR.x + (mapR.width - cp * area.Width) / 2f, oy = mapR.y + (mapR.height - cp * area.Height) / 2f;
+            Rect CellRect(int x, int y) => new Rect(ox + x * cp, oy + (area.Height - 1 - y) * cp, cp, cp);
+            var ink = new Color(0.25f, 0.15f, 0.1f);
+
+            for (int x = 0; x < area.Width; x++)
+                for (int y = 0; y < area.Height; y++)
+                {
+                    var room = area.RoomAt(new Vector2Int(x, y));
+                    if (room == null) continue;
+                    int hsh = room.Key * 37;
+                    var tint = Color.HSVToRGB((hsh % 100) / 100f, 0.18f, 0.93f);
+                    Fill(CellRect(x, y), tint);
+                }
+            // Muros entre cuartos distintos y por fuera.
+            for (int x = 0; x < area.Width; x++)
+                for (int y = 0; y < area.Height; y++)
+                {
+                    var room = area.RoomAt(new Vector2Int(x, y));
+                    if (room == null) continue;
+                    var c = CellRect(x, y);
+                    if (area.RoomAt(new Vector2Int(x + 1, y)) != room) Fill(new Rect(c.xMax - 1.5f, c.y, 3, c.height), ink);
+                    if (area.RoomAt(new Vector2Int(x - 1, y)) != room) Fill(new Rect(c.x - 1.5f, c.y, 3, c.height), ink);
+                    if (area.RoomAt(new Vector2Int(x, y + 1)) != room) Fill(new Rect(c.x, c.y - 1.5f, c.width, 3), ink);
+                    if (area.RoomAt(new Vector2Int(x, y - 1)) != room) Fill(new Rect(c.x, c.yMax - 1.5f, c.width, 3), ink);
+                }
+            // Nombres de los cuartos.
+            foreach (var room in area.Rooms.Values)
+            {
+                var cells = area.CellsOf(room.Key);
+                if (cells.Count == 0) continue;
+                Vector2 sum = Vector2.zero;
+                foreach (var c in cells) sum += new Vector2(c.x, c.y);
+                sum /= cells.Count;
+                float cx = ox + (sum.x + 0.5f) * cp, cy = oy + (area.Height - 0.5f - sum.y) * cp;
+                GUI.Label(new Rect(cx - cp, cy - 18, cp * 2, 36), room.Name, _mapLabel);
+            }
+            // Escaleras y puertas a otras zonas.
+            foreach (var link in area.Links)
+            {
+                var to = HouseArea.Get(link.ToArea);
+                var p = SidePoint(link.Cell, link.Side, area, ox, oy, cp);
+                Fill(new Rect(p.x - 7, p.y - 7, 14, 14), new Color(0.15f, 0.35f, 0.75f));
+                var st = new GUIStyle(_mapTiny);
+                st.normal.textColor = new Color(0.1f, 0.25f, 0.6f);
+                GUI.Label(new Rect(p.x - 60, p.y + 6, 120, 30), "→ " + (to != null ? to.Name : link.ToArea), st);
+            }
+            if (area.HasFrontDoor)
+            {
+                var p = SidePoint(area.FrontDoorCell, area.FrontDoorSide, area, ox, oy, cp);
+                Fill(new Rect(p.x - 9, p.y - 9, 18, 18), new Color(0.8f, 0.1f, 0.08f));
+                var st = new GUIStyle(_mapLabel);
+                st.normal.textColor = new Color(0.7f, 0.05f, 0.05f);
+                GUI.Label(new Rect(p.x - 60, p.y - 30, 120, 22), "SALIDA", st);
+            }
+            if (run.Station != null && run.Station.Area == area.Id)
+            {
+                var sp = run.Station.Position;
+                float sx = ox + sp.x / FloorBuilder.CellSize * cp, sy = oy + (area.Height - sp.z / FloorBuilder.CellSize) * cp;
+                Fill(new Rect(sx - 8, sy - 8, 16, 16), run.Station.Color);
+                GUI.Label(new Rect(sx - 70, sy + 8, 140, 30), run.Station.Name, _mapTiny);
+            }
+            // Tú.
+            var pl = gm.Player;
+            if (pl != null)
+            {
+                var pp = pl.transform.position;
+                float px = ox + pp.x / FloorBuilder.CellSize * cp, py = oy + (area.Height - pp.z / FloorBuilder.CellSize) * cp;
+                float pulse = 9f + Mathf.Sin(Time.unscaledTime * 6f) * 2f;
+                Fill(new Rect(px - pulse / 2, py - pulse / 2, pulse, pulse), new Color(0.9f, 0.05f, 0.05f));
+                var st = new GUIStyle(_mapLabel);
+                st.normal.textColor = new Color(0.85f, 0.05f, 0.05f);
+                GUI.Label(new Rect(px - 30, py - 30, 60, 22), "TÚ", st);
+            }
+
+            // Zonas de la casa y si todavía hay algo por encontrar.
+            float lx = r.x + r.width * 0.68f + 10, lw = r.width * 0.32f - 30, ly = r.y + 20;
+            GUI.Label(new Rect(lx, ly, lw, 30), "ZONAS DE LA CASA", new GUIStyle(_paper) { fontStyle = FontStyle.Bold, fontSize = 18 });
+            ly += 36;
+            foreach (var a in HouseArea.All)
+            {
+                int pending = EscapePuzzles.PendingIn(run, a.Id);
+                string mark = pending > 0 ? "hay algo aquí" : "nada pendiente";
+                bool here = a == area;
+                var st = new GUIStyle(_paper) { fontSize = 16, fontStyle = here ? FontStyle.Bold : FontStyle.Normal };
+                if (pending == 0) st.normal.textColor = new Color(0.14f, 0.1f, 0.08f, 0.5f);
+                GUI.Label(new Rect(lx, ly, lw, 24), (here ? "► " : "   ") + a.Name, st);
+                var st2 = new GUIStyle(_paper) { fontSize = 13, fontStyle = FontStyle.Italic };
+                st2.normal.textColor = pending > 0 ? new Color(0.6f, 0.08f, 0.06f) : new Color(0.14f, 0.1f, 0.08f, 0.5f);
+                GUI.Label(new Rect(lx + 20, ly + 21, lw - 20, 20), mark, st2);
+                ly += 48;
+            }
+        }
+
+        static Vector2 SidePoint(Vector2Int cell, Dir side, HouseArea area, float ox, float oy, float cp)
+        {
+            float cx = ox + (cell.x + 0.5f) * cp, cy = oy + (area.Height - 0.5f - cell.y) * cp;
+            switch (side)
+            {
+                case Dir.N: cy -= cp * 0.45f; break;
+                case Dir.S: cy += cp * 0.45f; break;
+                case Dir.E: cx += cp * 0.45f; break;
+                case Dir.W: cx -= cp * 0.45f; break;
+            }
+            return new Vector2(cx, cy);
+        }
+
+        // ---------- Candado ----------
+
+        void DrawPadlock(EscapeRun run, float w, float h)
+        {
+            Fill(new Rect(0, 0, w, h), new Color(0f, 0f, 0f, 0.65f));
+            float bw = 92, gap = 12, pw = bw * 3 + gap * 4;
+            float x0 = w / 2 - pw / 2, y0 = h * 0.1f;
+            Fill(new Rect(x0 - 60, y0, pw + 120, 590), new Color(0.08f, 0.08f, 0.07f, 0.96f));
+            GUI.Label(new Rect(x0 - 60, y0 + 10, pw + 120, 36), "CANDADO DE LA PUERTA", _big);
+            string shown = _padEntry.PadRight(EscapePuzzles.CodeLength, '_');
+            GUI.Label(new Rect(x0, y0 + 50, pw, 60), string.Join(" ", shown.ToCharArray()), _title);
+            var hint = new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter, wordWrap = true };
+            GUI.Label(new Rect(x0 - 50, y0 + 110, pw + 100, 26), "Tus papeles: " + EscapePuzzles.CodeHint(run), hint);
+
+            void Press(string k)
+            {
+                if (k == "X") { CloseOverlay(); return; }
+                if (k == "<") { if (_padEntry.Length > 0) _padEntry = _padEntry.Substring(0, _padEntry.Length - 1); return; }
+                if (_padEntry.Length >= EscapePuzzles.CodeLength) return;
+                _padEntry += k;
+                HorrorAudio.Play2D("sfx_interruptor", 0.35f);
+                if (_padEntry.Length == EscapePuzzles.CodeLength)
+                {
+                    var cb = _padCallback;
+                    var code = _padEntry;
+                    CloseOverlay();
+                    cb?.Invoke(code);
+                }
+            }
+
+            string[] keys = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "<", "0", "X" };
+            for (int i = 0; i < keys.Length; i++)
+            {
+                var r = new Rect(x0 + gap + (i % 3) * (bw + gap), y0 + 148 + (i / 3) * (bw * 0.8f + gap), bw, bw * 0.8f);
+                if (GUI.Button(r, keys[i] == "X" ? "Salir" : keys[i] == "<" ? "Borrar" : keys[i], _button)) Press(keys[i]);
+            }
+
+            var e = Event.current;
+            if (e.type == EventType.KeyDown && Time.unscaledTime - _overlayOpened > 0.15f)
+            {
+                if (e.keyCode >= KeyCode.Alpha0 && e.keyCode <= KeyCode.Alpha9) { Press(((int)(e.keyCode - KeyCode.Alpha0)).ToString()); e.Use(); }
+                else if (e.keyCode >= KeyCode.Keypad0 && e.keyCode <= KeyCode.Keypad9) { Press(((int)(e.keyCode - KeyCode.Keypad0)).ToString()); e.Use(); }
+                else if (e.keyCode == KeyCode.Backspace) { Press("<"); e.Use(); }
+                else if (e.keyCode == KeyCode.Escape || e.keyCode == KeyCode.E) { Press("X"); e.Use(); }
+            }
+        }
+    }
+}

@@ -132,7 +132,10 @@ namespace Sotano6.Escape
         }
     }
 
-    /// <summary>Puerta principal: la salida. Pide la llave.</summary>
+    /// <summary>
+    /// Puerta principal: la salida. Tiene tres cerraduras (ver <see cref="EscapePuzzles"/>):
+    /// el candado de 3 números, el seguro que abre el aparato de la noche y la llave.
+    /// </summary>
     public class FrontDoor : Interactable
     {
         float _rattleCooldown;
@@ -142,8 +145,11 @@ namespace Sotano6.Escape
             get
             {
                 var run = GameManager.Instance != null ? GameManager.Instance.Escape : null;
-                if (run != null && run.Has(EscapeRun.FrontKey)) return "Abrir la puerta principal y escapar";
-                return "Puerta principal: cerrada con llave";
+                if (run == null) return "Puerta principal";
+                if (!run.CodeOpen) return "Candado de la puerta: escribir los 3 números";
+                var missing = EscapePuzzles.Missing(run);
+                if (missing.Count == 0) return "Abrir la puerta principal y escapar";
+                return "Puerta principal: falta " + EscapePuzzles.Join(missing);
             }
         }
 
@@ -151,7 +157,14 @@ namespace Sotano6.Escape
         {
             var gm = GameManager.Instance;
             if (gm == null || gm.Escape == null) return;
-            if (gm.Escape.Has(EscapeRun.FrontKey))
+            var run = gm.Escape;
+            if (!run.CodeOpen)
+            {
+                EscapeUI.OpenPadlock(TryCode);
+                return;
+            }
+            var missing = EscapePuzzles.Missing(run);
+            if (missing.Count == 0)
             {
                 gm.EscapeWin();
                 return;
@@ -161,7 +174,27 @@ namespace Sotano6.Escape
             // Forcejear con la puerta hace mucho ruido.
             NoiseSystem.Emit(transform.position, 14f, this);
             HorrorAudio.PlayAt("sfx_puerta_bloqueada", transform.position, 1f);
-            GameUI.Toast("Está cerrada con llave. Busca la llave de la puerta principal");
+            GameUI.Toast("No abre. Falta " + EscapePuzzles.Join(missing));
+        }
+
+        void TryCode(string entered)
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || gm.Escape == null) return;
+            var run = gm.Escape;
+            if (entered == run.Code)
+            {
+                run.CodeOpen = true;
+                HorrorAudio.Play2D("sfx_candado", 1f);
+                var missing = EscapePuzzles.Missing(run);
+                GameUI.Toast(missing.Count == 0 ? "¡El candado se abrió! Ya puedes salir" : "¡El candado se abrió! Falta " + EscapePuzzles.Join(missing));
+            }
+            else
+            {
+                HorrorAudio.Play2D("sfx_codigo_error", 0.9f);
+                NoiseSystem.Emit(transform.position, 14f, this);
+                GameUI.Toast("Ese no es el código. Busca los 3 papeles con números");
+            }
         }
     }
 }

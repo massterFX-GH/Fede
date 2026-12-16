@@ -38,6 +38,13 @@ namespace Sotano6.Escape
         public readonly List<ItemState> Items = new List<ItemState>();
         public readonly HashSet<string> OpenDoors = new HashSet<string>();
 
+        // Acertijos de la noche (ver EscapePuzzles).
+        public readonly List<ClueState> Clues = new List<ClueState>();
+        public StationState Station;
+        public string Code = "";
+        public bool CodeOpen;
+        public bool IntroRead;
+
         public int HeldCount
         {
             get
@@ -61,7 +68,8 @@ namespace Sotano6.Escape
         }
 
         /// <summary>Payasos que pueden tocar en una noche.</summary>
-        public static string[] ClownPool => new[] { "Duffy", "MiniMini", "Dindon", "Colorin", "Beta" };
+        /// <remarks>Para el demo solo van los 3 payasos con modelo (Duffy, Mini Mini y Beta); Dindon y Colorín vuelven después.</remarks>
+        public static string[] ClownPool => new[] { "Duffy", "MiniMini", "Beta" };
 
         /// <summary>Pista al empezar: avisa qué payaso anda suelto sin decir su nombre.</summary>
         public static string HintFor(string clownId)

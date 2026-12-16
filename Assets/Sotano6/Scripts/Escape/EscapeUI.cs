@@ -66,6 +66,9 @@ namespace Sotano6.Escape
             if (Characters.Applied && !gm.EscapeActive) Characters.Restore(gm.Player);
             // Si se volvió a jugar el modo normal, se cierra la selección.
             if (_selecting && gm.State == GameManager.GameState.Playing) _selecting = false;
+            // Si te atrapan o sales al menú con la nota o el candado abiertos, se cierran.
+            if (_overlay != Overlay.None && (!gm.EscapeActive || (gm.State != GameManager.GameState.Playing && gm.State != GameManager.GameState.Paused)))
+                CloseOverlay();
         }
 
         // ---------- Dibujo ----------
@@ -112,7 +115,11 @@ namespace Sotano6.Escape
             else if (gm.EscapeActive)
             {
                 var run = gm.Escape;
-                if (gm.State == GameManager.GameState.Playing || gm.State == GameManager.GameState.Transition) DrawHud(gm, run, w, h);
+                if (gm.State == GameManager.GameState.Playing || gm.State == GameManager.GameState.Transition)
+                {
+                    DrawHud(gm, run, w, h);
+                    if (gm.State == GameManager.GameState.Playing) overlay = DrawPuzzles(gm, run, w, h);
+                }
                 else if (gm.State == GameManager.GameState.GameOver) overlay = DrawCaughtOrEnd(gm, run, w, h);
             }
 
@@ -258,7 +265,7 @@ namespace Sotano6.Escape
                 GUI.Label(new Rect(0, h * 0.18f, w, 80), "NO ESCAPASTE", _title);
                 GUI.Label(new Rect(0, h * 0.18f + 80, w, 34), $"{gm.CaughtBy} te atrapó tres veces", new GUIStyle(_label) { alignment = TextAnchor.MiddleCenter });
             }
-            GUI.Label(new Rect(0, h * 0.18f + 160, w, 30), "Cada noche cambian el payaso, el cuarto donde despiertas y dónde está la llave.", new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter });
+            GUI.Label(new Rect(0, h * 0.18f + 160, w, 30), "Cada noche cambian el payaso, el cuarto donde despiertas y los acertijos.", new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter });
 
             float bx = w / 2 - 140, by = h * 0.55f;
             if (GUI.Button(new Rect(bx, by, 280, 64), "Otra noche", _button)) gm.StartEscape(run.Character);

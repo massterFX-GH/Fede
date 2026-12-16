@@ -35,6 +35,9 @@ namespace Sotano6.Player
         /// <summary>Activa o quita el modo grabar del celular (ve marcas ocultas).</summary>
         public bool RecordPressed { get; private set; }
         public bool InteractPressed { get; private set; }
+        /// <summary>En el teléfono: un toque corto en la pantalla (fuera de los botones) usa lo que tocaste.</summary>
+        public bool TapPressed { get; private set; }
+        public Vector2 TapPosition { get; private set; }
         public bool FlashlightPressed { get; private set; }
         public bool PausePressed { get; private set; }
 
@@ -55,6 +58,12 @@ namespace Sotano6.Player
         int _lookFinger = -1;
         int _runFinger = -1;
         int _crouchFinger = -1;
+        int _tapFinger = -1;
+        float _tapStart;
+        Vector2 _tapOrigin;
+        float _tapTravel;
+        bool _tapNow;
+        Vector2 _tapPos;
 #endif
 
         void Awake()
@@ -110,7 +119,11 @@ namespace Sotano6.Player
 
             var mouse = Mouse.current;
             if (mouse != null && Cursor.lockState == CursorLockMode.Locked)
+            {
                 look += mouse.delta.ReadValue() * mouseSensitivity;
+                // Clic izquierdo también usa/agarra (además de E).
+                interact |= mouse.leftButton.wasPressedThisFrame;
+            }
 
             var pad = Gamepad.current;
             if (pad != null)
@@ -126,7 +139,10 @@ namespace Sotano6.Player
                 pause |= pad.startButton.wasPressedThisFrame;
             }
 
+            _tapNow = false;
             if (TouchMode) ReadTouches(ref move, ref look, ref run, ref crouch, ref interact, ref flash, ref crouchHeld, ref record);
+            TapPressed = _tapNow;
+            TapPosition = _tapPos;
 #else
             move = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
             if (Cursor.lockState == CursorLockMode.Locked)
@@ -180,6 +196,14 @@ namespace Sotano6.Player
 
                     if (!consumed)
                     {
+                        // Puede ser un toque corto para usar algo.
+                        if (_tapFinger < 0)
+                        {
+                            _tapFinger = id;
+                            _tapStart = Time.unscaledTime;
+                            _tapOrigin = pos;
+                            _tapTravel = 0f;
+                        }
                         if (pos.x < Screen.width * 0.5f && _moveFinger < 0)
                         {
                             _moveFinger = id;
@@ -193,6 +217,20 @@ namespace Sotano6.Player
                 }
 
                 bool ended = t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled;
+
+                if (id == _tapFinger)
+                {
+                    _tapTravel = Mathf.Max(_tapTravel, (pos - _tapOrigin).magnitude);
+                    if (ended)
+                    {
+                        if (t.phase == TouchPhase.Ended && Time.unscaledTime - _tapStart < 0.3f && _tapTravel < Screen.height * 0.035f)
+                        {
+                            _tapNow = true;
+                            _tapPos = pos;
+                        }
+                        _tapFinger = -1;
+                    }
+                }
 
                 if (id == _moveFinger)
                 {
@@ -218,6 +256,7 @@ namespace Sotano6.Player
                 }
             }
 
+            if (_tapFinger >= 0 && Time.unscaledTime - _tapStart > 1f) _tapFinger = -1;
             if (!moveSeen) _moveFinger = -1;
             if (!lookSeen) _lookFinger = -1;
             if (!runSeen) _runFinger = -1;

@@ -37,7 +37,7 @@ namespace Sotano6.Player
         public float breathRegen = 0.2f;
 
         [Header("Usar")]
-        public float interactRange = 2.4f;
+        public float interactRange = 3.3f;
 
         [Header("Ruido (radio en metros)")]
         public float walkNoise = 4f;
@@ -110,6 +110,13 @@ namespace Sotano6.Player
             Flashlight.shadows = Application.isMobilePlatform ? LightShadows.Hard : LightShadows.Soft;
         }
 
+        /// <summary>Inclina la mirada hacia arriba (negativo) o hacia abajo (positivo), en grados.</summary>
+        public void SetPitch(float degrees)
+        {
+            _pitch = Mathf.Clamp(degrees, -80f, 80f);
+            _pivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+        }
+
         /// <summary>Coloca al jugador al empezar un piso.</summary>
         public void Teleport(Vector3 position, float yaw)
         {
@@ -128,7 +135,7 @@ namespace Sotano6.Player
         void Update()
         {
             var gm = GameManager.Instance;
-            if (gm == null || gm.State != GameManager.GameState.Playing || GameUI.KeypadOpen) return;
+            if (gm == null || gm.State != GameManager.GameState.Playing || GameUI.KeypadOpen || Sotano6.Escape.EscapeUI.Blocking) return;
             var input = GameInput.Instance;
             if (input == null) return;
 
@@ -144,7 +151,7 @@ namespace Sotano6.Player
             if (IsHidden)
             {
                 LookAround(input, hidden: true);
-                if (input.InteractPressed) Unhide();
+                if (input.InteractPressed || input.TapPressed) Unhide();
                 return;
             }
 
@@ -153,6 +160,12 @@ namespace Sotano6.Player
             Move(input);
             UpdateFocus();
             if (input.InteractPressed && Focus != null && Focus.CanInteract(this)) Focus.Interact(this);
+            else if (input.TapPressed)
+            {
+                // En el teléfono, tocar algo en la pantalla lo usa.
+                var tapped = InteractAim.Find(Cam.ScreenPointToRay(input.TapPosition), interactRange);
+                if (tapped != null && tapped.CanInteract(this)) tapped.Interact(this);
+            }
         }
 
         void LookAround(GameInput input, bool hidden)
@@ -280,9 +293,8 @@ namespace Sotano6.Player
         void UpdateFocus()
         {
             Focus = null;
-            var ray = new Ray(Cam.transform.position, Cam.transform.forward);
-            if (Physics.Raycast(ray, out var hit, interactRange, ~0, QueryTriggerInteraction.Collide))
-                Focus = hit.collider.GetComponentInParent<Interactable>();
+            // Con ayuda para apuntar: no hace falta mirar el objeto exacto.
+            Focus = InteractAim.Find(new Ray(Cam.transform.position, Cam.transform.forward), interactRange);
         }
 
         public void Hide(HidingSpot spot)
