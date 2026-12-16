@@ -65,11 +65,13 @@ namespace Sotano6.Gameplay
             {
                 CodeAccepted = true;
                 GameUI.Toast("¡Código correcto!");
+                HorrorAudio.Play2D("sfx_codigo_correcto", 0.9f);
                 GameManager.Instance.Descend();
             }
             else
             {
                 // Un código equivocado hace sonar la alarma.
+                HorrorAudio.Play2D("sfx_codigo_error", 0.9f);
                 HorrorAudio.PlayAt(HorrorAudio.Clip.Alarm, transform.position, 1f);
                 NoiseSystem.Emit(transform.position, 35f, this);
                 GameUI.Toast("Código incorrecto. La alarma sonó…");

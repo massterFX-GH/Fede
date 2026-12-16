@@ -45,6 +45,8 @@ namespace Sotano6.AI
         float _unseenByPlayer;
         float _stepTimer;
         AudioSource _voice;
+        AudioSource _feet;
+        float _vocalTimer;
 
         public void Init(FloorLayout layout, PlayerController player, ClownProfile clownProfile, float waitSeconds)
         {
@@ -55,6 +57,9 @@ namespace Sotano6.AI
             Current = State.Waiting;
             _ruleTimer = Random.Range(15f, 30f);
             _voice = HorrorAudio.Make3DSource(gameObject, 22f);
+            _feet = HorrorAudio.Make3DSource(gameObject, 18f);
+            _feet.loop = true;
+            _vocalTimer = Random.Range(10f, 25f);
         }
 
         void OnEnable() => NoiseSystem.OnNoise += HandleNoise;
@@ -65,7 +70,11 @@ namespace Sotano6.AI
         void Update()
         {
             var gm = GameManager.Instance;
-            if (gm == null || gm.State != GameManager.GameState.Playing || _layout == null) return;
+            if (gm == null || gm.State != GameManager.GameState.Playing || _layout == null)
+            {
+                if (_feet != null && _feet.isPlaying) _feet.Pause();
+                return;
+            }
 
             if (Current == State.Waiting)
             {
@@ -459,6 +468,7 @@ namespace Sotano6.AI
                 if (drop > 0.4f) pos.y += drop; // a la altura de los ojos: el susto lo inclina hacia abajo
                 transform.position = pos;
             }
+            HorrorAudio.Play2D("sfx_payaso_atrapa", 1f);
             var anim = GetComponent<ClownAnimator>();
             if (anim != null) anim.PlayCatch(_player.IsHidden ? null : _player.Cam.transform);
             GameManager.Instance.OnClownCatch(this);
@@ -475,6 +485,36 @@ namespace Sotano6.AI
         void TickFootsteps()
         {
             bool moving = Current == State.Chase || Current == State.Patrol || Current == State.Search || Current == State.Suspicious;
+            bool chase = Current == State.Chase;
+
+            // Tararea, cascabeles o risa lejana de vez en cuando mientras patrulla: se le oye antes de verlo.
+            if (Current == State.Patrol || Current == State.Search)
+            {
+                _vocalTimer -= Time.deltaTime;
+                if (_vocalTimer <= 0f)
+                {
+                    _vocalTimer = Random.Range(18f, 35f);
+                    string[] idle = { "sfx_payaso_tararea", "sfx_cascabeles", "sfx_payaso_risa_lejos" };
+                    HorrorAudio.PlayOn(_voice, idle[Random.Range(0, idle.Length)], 0.8f);
+                }
+            }
+
+            // Pasos con zapatos de payaso en bucle (archivos de ElevenLabs); si no están, los pasos generados.
+            var feet = HorrorAudio.File(chase ? "sfx_payaso_corre" : "sfx_payaso_pasos");
+            if (feet != null && _feet != null)
+            {
+                float target = moving ? (chase ? 0.9f : 0.45f) : 0f;
+                if (_feet.clip != feet)
+                {
+                    _feet.clip = feet;
+                    _feet.time = Random.value * feet.length * 0.9f;
+                }
+                if (target > 0f && !_feet.isPlaying) _feet.Play();
+                _feet.volume = Mathf.MoveTowards(_feet.volume, target, Time.deltaTime * 2f);
+                if (target <= 0f && _feet.volume <= 0.01f && _feet.isPlaying) _feet.Pause();
+                return;
+            }
+
             if (!moving) return;
             _stepTimer -= Time.deltaTime;
             if (_stepTimer > 0f) return;

@@ -234,7 +234,7 @@ namespace Sotano6.Core
                 _escapeFollowArea = target.Id;
             }
 
-            HorrorAudio.Play2D(HorrorAudio.Clip.Step, 0.5f);
+            HorrorAudio.Play2D(LinkSound(link.Style), 0.6f);
             yield return GameUI.Fade(1f, 0.45f);
             HouseBuilder.LinkArrival(arrive, out var pos, out var yaw);
             EscapeBuild(target, pos, yaw, 5f);
@@ -301,7 +301,7 @@ namespace Sotano6.Core
             near.x = Mathf.Clamp(near.x, 0, l.Width - 1);
             near.y = Mathf.Clamp(near.y, 0, l.Height - 1);
             brain.ForceInvestigate(FloorBuilder.CellCenter(near));
-            HorrorAudio.PlayAt(HorrorAudio.Clip.Laugh, brain.transform.position, 0.8f);
+            HorrorAudio.PlayAt("sfx_payaso_risa_lejos", brain.transform.position, 0.9f, 40f);
             GameUI.Toast(message);
         }
 
@@ -338,7 +338,7 @@ namespace Sotano6.Core
             }
             else GameUI.Toast("Tomaste: " + st.Name);
             st.Held = true;
-            HorrorAudio.Play2D(HorrorAudio.Clip.Candle, 0.5f);
+            HorrorAudio.Play2D("sfx_recoger_objeto", 0.8f);
             Destroy(pickup.gameObject);
         }
 
@@ -354,7 +354,24 @@ namespace Sotano6.Core
             State = GameState.GameOver;
             Characters.AddEscape();
             SetCursorLocked(false);
-            HorrorAudio.Play2D(HorrorAudio.Clip.Generator, 0.7f);
+            HorrorAudio.Play2D("sfx_cerradura_abrir", 1f);
+        }
+
+        /// <summary>Sonido al pasar de una zona a otra, según cómo se pasa.</summary>
+        static string LinkSound(LinkStyle style)
+        {
+            switch (style)
+            {
+                case LinkStyle.Elevator: return "sfx_elevador_llega";
+                case LinkStyle.HatchDown:
+                case LinkStyle.HatchUp: return "sfx_armario";
+                case LinkStyle.Door:
+                case LinkStyle.GlassDoor:
+                case LinkStyle.ShedDoor:
+                case LinkStyle.ExitDoor: return "sfx_puerta_abrir";
+                case LinkStyle.Slide: return "sfx_tabla_suelo";
+                default: return "sfx_tabla_suelo";
+            }
         }
 
         // ---------- Atrapado ----------

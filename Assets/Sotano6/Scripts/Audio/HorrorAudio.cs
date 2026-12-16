@@ -6,8 +6,8 @@ namespace Sotano6.Audio
 {
     /// <summary>
     /// Sonidos de terror generados por código (zumbido, latido, risa, pasos, globo, caja de música, voz imitada,
-    /// golpe de susto). Sirven hasta que haya audio real: si existe un AudioClip en Resources/Sotano6/Audio/&lt;Clip&gt;,
-    /// se usa ese en su lugar.
+    /// golpe de susto). Si existe un AudioClip en Resources/Sotano6/Audio/&lt;Clip&gt; se usa ese; si no, el archivo
+    /// de ElevenLabs que le toca (ver HorrorAudio.Files.cs); si tampoco, el generado.
     /// </summary>
     [AutoStaticsCleanup]
     public static partial class HorrorAudio
@@ -22,7 +22,7 @@ namespace Sotano6.Audio
         {
             if (_clips == null) _clips = new Dictionary<Clip, AudioClip>();
             if (_clips.TryGetValue(c, out var clip) && clip != null) return clip;
-            clip = Resources.Load<AudioClip>("Sotano6/Audio/" + c) ?? Generate(c);
+            clip = Resources.Load<AudioClip>("Sotano6/Audio/" + c) ?? File(FileFor(c)) ?? Generate(c);
             _clips[c] = clip;
             return clip;
         }
@@ -50,6 +50,11 @@ namespace Sotano6.Audio
         /// <summary>Sonido en un punto del mundo.</summary>
         public static void PlayAt(Clip c, Vector3 pos, float volume = 1f, float maxDistance = 25f)
         {
+            if (c == Clip.Step && File(StepFile()) != null)
+            {
+                PlayAt(StepFile(), pos, volume, maxDistance);
+                return;
+            }
             var go = new GameObject("Sfx_" + c);
             go.transform.position = pos;
             var s = Make3DSource(go, maxDistance);
@@ -60,14 +65,7 @@ namespace Sotano6.Audio
         /// <summary>Sonido de interfaz, sin posición.</summary>
         public static void Play2D(Clip c, float volume = 1f)
         {
-            if (_ui == null)
-            {
-                var go = new GameObject("Sfx_UI");
-                Object.DontDestroyOnLoad(go);
-                _ui = go.AddComponent<AudioSource>();
-                _ui.spatialBlend = 0f;
-                _ui.ignoreListenerPause = true;
-            }
+            EnsureUi();
             _ui.PlayOneShot(Get(c), volume);
         }
 

@@ -39,7 +39,7 @@ namespace Sotano6.Escape
             var gm = GameManager.Instance;
             float factor = gm != null && gm.Escape != null ? Characters.NoiseFactor(gm.Escape.Character) : 1f;
             NoiseSystem.Emit(transform.position, 7f * factor, this);
-            HorrorAudio.PlayAt(HorrorAudio.Clip.Step, transform.position, 0.45f * factor);
+            HorrorAudio.PlayAt(_open ? "sfx_puerta_abrir" : "sfx_puerta_cerrar", transform.position, 0.6f * factor);
         }
 
         void SetOpen(bool open, Vector3 from)
@@ -83,7 +83,7 @@ namespace Sotano6.Escape
                 if (d.sqrMagnitude < 1.8f * 1.8f)
                 {
                     SetOpen(true, c.transform.position);
-                    HorrorAudio.PlayAt(HorrorAudio.Clip.Step, center, 0.9f);
+                    HorrorAudio.PlayAt("sfx_puerta_abrir", center, 0.9f);
                     break;
                 }
             }
@@ -160,7 +160,7 @@ namespace Sotano6.Escape
             _rattleCooldown = Time.time + 1.5f;
             // Forcejear con la puerta hace mucho ruido.
             NoiseSystem.Emit(transform.position, 14f, this);
-            HorrorAudio.PlayAt(HorrorAudio.Clip.Step, transform.position, 1f);
+            HorrorAudio.PlayAt("sfx_puerta_bloqueada", transform.position, 1f);
             GameUI.Toast("Está cerrada con llave. Busca la llave de la puerta principal");
         }
     }

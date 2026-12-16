@@ -1,3 +1,4 @@
+using Sotano6.Audio;
 using Sotano6.Player;
 using UnityEngine;
 
@@ -13,6 +14,10 @@ namespace Sotano6.Gameplay
 
         public override bool CanInteract(PlayerController player) => !player.IsHidden;
 
-        public override void Interact(PlayerController player) => player.Hide(this);
+        public override void Interact(PlayerController player)
+        {
+            HorrorAudio.PlayAt("sfx_esconderse", transform.position, 0.8f, 12f);
+            player.Hide(this);
+        }
     }
 }

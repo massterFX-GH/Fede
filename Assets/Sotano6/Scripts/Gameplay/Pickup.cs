@@ -31,7 +31,7 @@ namespace Sotano6.Gameplay
 
         public override void Interact(PlayerController player)
         {
-            HorrorAudio.Play2D(HorrorAudio.Clip.Candle, 0.6f);
+            HorrorAudio.Play2D("sfx_recoger_objeto", 0.8f);
             if (kind == Kind.Fuse) GameManager.Instance.CollectFuse();
             else GameManager.Instance.CollectBall();
             Destroy(gameObject);
