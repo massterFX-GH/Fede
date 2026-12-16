@@ -45,7 +45,8 @@ namespace Sotano6.Player
 
         // Botones táctiles (en coordenadas de pantalla con origen abajo a la izquierda).
         public enum TouchButton { Run, Crouch, Interact, Flashlight, Record }
-        public static readonly TouchButton[] Buttons = { TouchButton.Run, TouchButton.Crouch, TouchButton.Interact, TouchButton.Flashlight, TouchButton.Record };
+        // Sin botón de usar: en el teléfono se usa algo con un toque sobre él.
+        public static readonly TouchButton[] Buttons = { TouchButton.Run, TouchButton.Crouch, TouchButton.Flashlight, TouchButton.Record };
 
         // Joystick visible para el HUD.
         public bool JoystickActive { get; private set; }
