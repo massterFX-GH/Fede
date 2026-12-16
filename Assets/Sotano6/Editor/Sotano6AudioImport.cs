@@ -34,3 +34,4 @@ namespace Sotano6.EditorTools
         }
     }
 }
+#endif
