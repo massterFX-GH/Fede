@@ -75,42 +75,126 @@ namespace Sotano6.Escape
 
             int n = 1;
             foreach (var (a, r) in picked) Feeds.Add(MakeFeed(a, r, n++));
+            if (Feeds.Count == 0) return;
 
-            // Todas las pantallas de la casa muestran una cámara (van rotando).
+            // Todas las pantallas de la casa muestran una cámara (van rotando). A los modelos (tele, monitores) se les
+            // pone enfrente un panel con la imagen: sus caras de pantalla no siempre tienen UV y se verían negras.
             int k = 0;
             foreach (var kv in house)
             {
                 if (!HouseArea.IsHouse(kv.Key) || kv.Value == null || kv.Value.Root == null) continue;
+                var done = new HashSet<Transform>();
+                foreach (var t in kv.Value.Root.GetComponentsInChildren<Transform>(true))
+                {
+                    var kind = ScreenKind(t.name);
+                    if (kind == 0 || UnderAny(t, done)) continue;
+                    done.Add(t);
+                    if (AddPanel(t, kind, k)) k++;
+                }
+                // Pantallas sueltas (figuras provisionales): cubos con material de pantalla.
                 foreach (var rend in kv.Value.Root.GetComponentsInChildren<Renderer>(true))
                 {
+                    if (UnderAny(rend.transform, done)) continue;
+                    var mf = rend.GetComponent<MeshFilter>();
+                    if (mf == null || mf.sharedMesh == null || mf.sharedMesh.name != "Cube") continue;
                     var mats = rend.sharedMaterials;
                     for (int s = 0; s < mats.Length; s++)
                     {
-                        if (mats[s] == null || !IsScreen(mats[s].name)) continue;
-                        int feed = k++ % Mathf.Max(1, Feeds.Count);
+                        if (mats[s] == null || !IsScreenMaterial(mats[s].name)) continue;
+                        int feed = k++ % Feeds.Count;
                         _screens.Add((rend, s, rend.bounds.center, feed));
-                        if (Feeds.Count > 0)
-                        {
-                            mats[s] = Feeds[feed].ScreenMat;
-                            rend.sharedMaterials = mats;
-                        }
-                        // Se puede usar para ver las cámaras en grande.
-                        if (rend.GetComponent<Collider>() == null)
-                        {
-                            var box = rend.gameObject.AddComponent<BoxCollider>();
-                            box.isTrigger = true;
-                        }
-                        if (rend.GetComponent<SecurityScreen>() == null) rend.gameObject.AddComponent<SecurityScreen>();
+                        mats[s] = Feeds[feed].ScreenMat;
+                        rend.sharedMaterials = mats;
+                        MakeUsable(rend.gameObject);
                     }
                 }
             }
             Debug.Log($"[Sotano6] Cámaras de seguridad: {Feeds.Count} cámaras, {_screens.Count} pantallas.");
         }
 
-        static bool IsScreen(string name)
+        /// <summary>0 = no es pantalla; 1 = tele (al centro); 2 = monitores (arriba).</summary>
+        static int ScreenKind(string name)
+        {
+            var n = name.ToLowerInvariant();
+            if (n.StartsWith("monitor") || n.Contains("pantalla") || n.Contains("screen")) return 2;
+            if (n == "tvwall" || n == "tvstand" || n == "tv" || n.StartsWith("tele") || n.StartsWith("tv_") || n.StartsWith("tv ")) return 1;
+            return 0;
+        }
+
+        static bool IsScreenMaterial(string name)
         {
             var n = name.ToLowerInvariant();
             return n.Contains("screen") || n.Contains("tv_static") || n.Contains("pantalla") || n.Contains("monitor");
+        }
+
+        static bool UnderAny(Transform t, HashSet<Transform> set)
+        {
+            for (var p = t; p != null; p = p.parent) if (set.Contains(p)) return true;
+            return false;
+        }
+
+        static void MakeUsable(GameObject go)
+        {
+            if (go.GetComponent<Collider>() == null) go.AddComponent<BoxCollider>().isTrigger = true;
+            if (go.GetComponent<SecurityScreen>() == null) go.AddComponent<SecurityScreen>();
+        }
+
+        /// <summary>
+        /// Panel con la imagen de la cámara pegado al frente (+Z, hacia el cuarto) del mueble, con un marco negro.
+        /// </summary>
+        bool AddPanel(Transform prop, int kind, int index)
+        {
+            // Caja del mueble en su propio espacio.
+            bool any = false;
+            var b = new Bounds();
+            var toLocal = prop.worldToLocalMatrix;
+            foreach (var rend in prop.GetComponentsInChildren<Renderer>(true))
+            {
+                if (rend is ParticleSystemRenderer) continue;
+                var wb = rend.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    var c = wb.center + Vector3.Scale(wb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    var lp = toLocal.MultiplyPoint3x4(c);
+                    if (!any) { b = new Bounds(lp, Vector3.zero); any = true; }
+                    else b.Encapsulate(lp);
+                }
+            }
+            if (!any || b.size.x < 0.3f || b.size.y < 0.3f) return false;
+
+            float w = Mathf.Min(b.size.x * (kind == 2 ? 0.8f : 0.6f), kind == 2 ? 1.4f : 1.6f);
+            float h = Mathf.Min(w * 9f / 16f, b.size.y * 0.45f);
+            w = Mathf.Min(w, h * 16f / 9f);
+            float y = kind == 2 ? b.max.y - h / 2f - 0.06f : Mathf.Clamp(b.min.y + b.size.y * 0.55f, b.min.y + h / 2f + 0.1f, b.max.y - h / 2f - 0.05f);
+            var front = new Vector3(b.center.x, y, b.max.z + 0.02f);
+
+            var panel = new GameObject("Pantalla de cámaras").transform;
+            panel.SetParent(prop, false);
+            panel.localPosition = front;
+            panel.localRotation = Quaternion.identity;
+            // Compensa la escala del modelo para que el panel mida lo que debe.
+            var ls = prop.lossyScale;
+            panel.localScale = new Vector3(1f / Mathf.Max(0.0001f, ls.x), 1f / Mathf.Max(0.0001f, ls.y), 1f / Mathf.Max(0.0001f, ls.z));
+            Placeholder.Box("Marco", panel, new Vector3(0f, 0f, -0.012f), new Vector3(w + 0.08f, h + 0.08f, 0.02f),
+                Placeholder.Mat("cctv_frame", new Color(0.04f, 0.04f, 0.045f), smoothness: 0.7f), collider: false);
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = "Imagen";
+            Destroy(quad.GetComponent<Collider>());
+            quad.transform.SetParent(panel, false);
+            quad.transform.localPosition = new Vector3(0f, 0f, 0.001f);
+            // El Quad de Unity se ve desde -Z; se voltea para que se vea desde el cuarto (+Z).
+            quad.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            quad.transform.localScale = new Vector3(w, h, 1f);
+            var rend2 = quad.GetComponent<MeshRenderer>();
+            rend2.shadowCastingMode = ShadowCastingMode.Off;
+            int feed = index % Feeds.Count;
+            rend2.sharedMaterial = Feeds[feed].ScreenMat;
+            _screens.Add((rend2, 0, quad.transform.position, feed));
+            var box = panel.gameObject.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            box.size = new Vector3(w + 0.1f, h + 0.1f, 0.15f);
+            panel.gameObject.AddComponent<SecurityScreen>();
+            return true;
         }
 
         Feed MakeFeed(HouseArea a, HouseRoom r, int number)
@@ -169,7 +253,7 @@ namespace Sotano6.Escape
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", tint);
             mat.color = tint;
 
-            return new Feed { Area = a.Id, Room = r.Key, Label = $"CAM {number} · {a.Name} · {r.Name}", Cam = cam, Texture = tex, ScreenMat = mat, Infrared = ir };
+            return new Feed { Area = a.Id, Room = r.Key, Label = a.Name == r.Name ? $"CAM {number} · {r.Name}" : $"CAM {number} · {a.Name} · {r.Name}", Cam = cam, Texture = tex, ScreenMat = mat, Infrared = ir };
         }
 
         void OnEnable()

@@ -118,12 +118,13 @@ namespace Sotano6.Escape
             foreach (var room in area.Rooms.Values) Dress(area, room, layout, decor, rng, taken, items);
             FinishLights(area, built);
             if (area.LowWalls > 0f) LowerWalls(root, area.LowWalls);
-            // Nada enfrente de las puertas (puerta de gis, salidas, pasos y puertas entre cuartos).
-            ClearDoorways(area, run, root, built);
 
             foreach (var it in run.Items)
                 if (it.Area == area.Id && !it.Held && !it.Used) SpawnItem(it, root);
             EscapePuzzles.Spawn(run, area, root);
+            // Nada enfrente de las puertas (puerta de gis, salidas, pasos y puertas entre cuartos). Va al final,
+            // después de cualquier paso que acomode muebles.
+            ClearDoorways(area, run, root, built);
             return built;
         }
 

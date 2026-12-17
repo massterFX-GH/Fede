@@ -195,17 +195,17 @@ namespace Sotano6.Escape
                 var inner = new GameObject("Por dentro");
                 inner.transform.SetParent(t, false);
                 inner.transform.localPosition = new Vector3(0f, 0f, length * (1f - (i + 1f) / rings));
-                inner.AddComponent<MeshFilter>().sharedMesh = TubeMesh(radius - 0.03f, length / rings + 0.005f, true);
+                inner.AddComponent<MeshFilter>().sharedMesh = TubeMesh(radius - 0.03f, length / rings, true);
                 var c = Color.Lerp(new Color(0.18f, 0.2f, 0.26f), Color.black, k);
                 inner.AddComponent<MeshRenderer>().sharedMaterial = Placeholder.Mat("slide_inside_" + i, c, smoothness: 0.6f);
             }
             var back = Placeholder.Shape(PrimitiveType.Cylinder, "Fondo", t, new Vector3(0f, 0f, 0.01f), new Vector3(radius * 2f, 0.005f, radius * 2f), Placeholder.Mat("black", Color.black));
             back.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            // Labio en la boca: un anillo (tubo cortito más ancho), sin tapa al frente.
+            // Labio en la boca: una rondana plana que tapa el canto entre el tubo de afuera y el de adentro.
             var lip = new GameObject("Borde");
             lip.transform.SetParent(t, false);
-            lip.transform.localPosition = new Vector3(0f, 0f, length - 0.04f);
-            lip.AddComponent<MeshFilter>().sharedMesh = TubeMesh(radius + 0.05f, 0.06f, false);
+            lip.transform.localPosition = new Vector3(0f, 0f, length);
+            lip.AddComponent<MeshFilter>().sharedMesh = RingMesh(radius - 0.035f, radius + 0.06f);
             lip.AddComponent<MeshRenderer>().sharedMaterial = body;
             var col = t.gameObject.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, 0f, length / 2f);
@@ -245,6 +245,41 @@ namespace Sotano6.Escape
             m = new Mesh { name = "Tubo", vertices = v, normals = n, uv = uv, triangles = tri };
             m.RecalculateBounds();
             _tubes[key] = m;
+            return m;
+        }
+
+        static Dictionary<(float, float), Mesh> _rings;
+
+        /// <summary>Rondana plana en z = 0 (de los dos lados), entre dos radios.</summary>
+        static Mesh RingMesh(float inner, float outer)
+        {
+            var key = (inner, outer);
+            if (_rings == null) _rings = new Dictionary<(float, float), Mesh>();
+            if (_rings.TryGetValue(key, out var m) && m != null) return m;
+            const int seg = 24;
+            var v = new Vector3[(seg + 1) * 4];
+            var n = new Vector3[v.Length];
+            var tri = new int[seg * 12];
+            for (int i = 0; i <= seg; i++)
+            {
+                float a = i * Mathf.PI * 2f / seg;
+                var d = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
+                // 0,1: cara hacia +z; 2,3: cara hacia -z.
+                v[i * 4] = v[i * 4 + 2] = d * inner;
+                v[i * 4 + 1] = v[i * 4 + 3] = d * outer;
+                n[i * 4] = n[i * 4 + 1] = Vector3.forward;
+                n[i * 4 + 2] = n[i * 4 + 3] = Vector3.back;
+            }
+            for (int i = 0; i < seg; i++)
+            {
+                int a0 = i * 4, a1 = a0 + 1, b0 = a0 + 4, b1 = a0 + 5, k = i * 12;
+                tri[k] = a0; tri[k + 1] = b0; tri[k + 2] = a1; tri[k + 3] = a1; tri[k + 4] = b0; tri[k + 5] = b1;
+                int c0 = a0 + 2, c1 = a0 + 3, d0 = a0 + 6, d1 = a0 + 7;
+                tri[k + 6] = c0; tri[k + 7] = c1; tri[k + 8] = d0; tri[k + 9] = c1; tri[k + 10] = d1; tri[k + 11] = d0;
+            }
+            m = new Mesh { name = "Rondana", vertices = v, normals = n, triangles = tri };
+            m.RecalculateBounds();
+            _rings[key] = m;
             return m;
         }
 
