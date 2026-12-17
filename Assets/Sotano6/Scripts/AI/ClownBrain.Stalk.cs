@@ -41,7 +41,19 @@ namespace Sotano6.AI
         public bool FastChase => _fastChase;
 
         /// <summary>Persecución caminando: lento al principio y rápido tras verte 2 s seguidos (sin correr ni gatear).</summary>
-        float ChaseWalkSpeed => _fastChase ? profile.chaseSpeed * 0.8f : profile.investigateSpeed * 0.85f;
+        float ChaseWalkSpeed
+        {
+            get
+            {
+                if (profile.stareTime > 0f)
+                {
+                    // Modo escape: 3 veces su caminar lento, pero nunca tan rápido como tú corriendo.
+                    float cap = _player != null ? _player.runSpeed * 0.9f : 5f;
+                    return _fastChase ? Mathf.Min(profile.chaseSpeed, cap) : profile.patrolSpeed;
+                }
+                return _fastChase ? profile.chaseSpeed * 0.8f : profile.investigateSpeed * 0.85f;
+            }
+        }
 
         void TickSeenTimer(bool sees)
         {
@@ -55,7 +67,7 @@ namespace Sotano6.AI
                 _unseenFor += Time.deltaTime;
                 if (_unseenFor > 1f) _seenFor = 0f;
             }
-            if (_seenFor > 2f && Current == State.Chase) _fastChase = true;
+            if (_seenFor > (profile.stareTime > 0f ? profile.stareTime : 2f) && Current == State.Chase) _fastChase = true;
         }
 
         void InitStalk()

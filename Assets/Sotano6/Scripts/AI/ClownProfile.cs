@@ -42,6 +42,8 @@ namespace Sotano6.AI
         public float chaseSpeed = 5.2f;
         [Tooltip("Grados por segundo.")]
         public float turnSpeed = 150f;
+        [Tooltip("Modo escape: segundos que se queda quieto viéndote (girando la cabeza) antes de caminar rápido hacia ti. 0 = sin pausa.")]
+        public float stareTime = 0f;
         [Tooltip("Fracción de la velocidad cuando tiene que girar mucho. Bajo = muy lento en las esquinas.")]
         [Range(0.05f, 1f)] public float cornerSpeedFactor = 0.3f;
 

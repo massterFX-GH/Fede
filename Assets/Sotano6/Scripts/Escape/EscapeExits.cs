@@ -69,7 +69,7 @@ namespace Sotano6.Escape
                     e.Cell = new Vector2Int(4, 0);
                     e.Side = Dir.N;
                     e.Needs.AddRange(new[] { "bunker_volante", "bunker_aceite", "bunker_tarjeta", "bunker_palanca" });
-                    e.How = "volante, aceite, tarjeta de acceso y palanca";
+                    e.How = "volante, aceite, tarjeta de acceso y manivela";
                     e.EndingTitle = "POR EL BÚNKER";
                     e.EndingText = "Giraste el volante y la puerta blindada se abrió a un túnel que sale a la calle de atrás. Nadie sabía que existía…";
                     break;
@@ -98,7 +98,7 @@ namespace Sotano6.Escape
                 case "bunker_volante": return "Volante";
                 case "bunker_aceite": return "Aceite";
                 case "bunker_tarjeta": return "Tarjeta de acceso";
-                case "bunker_palanca": return "Palanca";
+                case "bunker_palanca": return "Manivela";
                 case "azotea_radio": return "Radio";
                 case "azotea_antena": return "Antena";
                 case "azotea_bengala": return "Bengala";
@@ -321,6 +321,8 @@ namespace Sotano6.Escape
             }
             held.Used = true;
             State.Placed.Add(held.Id);
+            // Se ve puesto en la salida.
+            ExitParts.Show(transform.parent, State.Id, held.Id);
             HorrorAudio.PlayAt("sfx_interruptor", transform.position, 0.9f);
             NoiseSystem.Emit(transform.position, 8f, this);
             if (State.Ready)

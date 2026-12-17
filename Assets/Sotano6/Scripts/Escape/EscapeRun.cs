@@ -29,6 +29,15 @@ namespace Sotano6.Escape
         public int Seed;
         public int Night;
         public int Lives = StartLives;
+        /// <summary>Noches de esta partida (según la dificultad).</summary>
+        public int MaxLives = StartLives;
+        public Difficulty Difficulty = Difficulty.Normal;
+        /// <summary>Veces que te atrapó (para la pantalla final).</summary>
+        public int Catches;
+        /// <summary>La escalera de bomberos de la azotea está bajada (se baja con la palanca).</summary>
+        public bool LadderDown;
+        /// <summary>Al despertar hay que avisar que el payaso recogió la escalera.</summary>
+        public bool LadderRetracted;
         public string Area;
         public string Room;
         public bool Finished;
@@ -56,7 +65,7 @@ namespace Sotano6.Escape
         public bool NewEnding;
 
         /// <summary>Noche actual (1 a 5).</summary>
-        public int NightNumber => Mathf.Clamp(StartLives - Lives + 1, 1, StartLives);
+        public int NightNumber => Mathf.Clamp(MaxLives - Lives + 1, 1, MaxLives);
 
         public ExitState Exit(string id)
         {

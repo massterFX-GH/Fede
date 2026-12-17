@@ -259,8 +259,9 @@ namespace Sotano6.Escape
                 }
                 else sb.Append($"• {e.Name.ToUpper()} ({a?.Name}): necesita {e.How}. Están repartidos por toda la casa.\n");
             }
+            sb.Append("• ESCALERA DE BOMBEROS (azotea → jardín): está trabada. Busca la PALANCA y ponla en el mecanismo de la azotea para bajarla.\n");
             sb.Append("\n").Append(EscapeRun.HintFor(run.ClownId)).Append("\n\n");
-            sb.Append($"Tienes {EscapeRun.StartLives} noches. Si te atrapa, despiertas en la noche siguiente y el payaso se vuelve más fuerte, pero lo que ya hiciste se queda.");
+            sb.Append($"Tienes {run.MaxLives} noches. Si te atrapa, despiertas en la noche siguiente y el payaso se vuelve más fuerte, pero lo que ya hiciste se queda.");
             return sb.ToString();
         }
 

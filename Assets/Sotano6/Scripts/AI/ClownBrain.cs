@@ -101,6 +101,14 @@ namespace Sotano6.AI
                 return;
             }
 
+            // Se topó con una puerta cerrada: tarda en abrirla (cerrar puertas sirve para escapar).
+            if (Time.time < _doorPauseUntil)
+            {
+                TickSeenTimer(!ElsewhereInHouse && !Crossing && CanSeePlayer());
+                UpdateHeadLook(false);
+                return;
+            }
+
             // En la casa armada solo ve al jugador si están en la misma zona (no a través de losas ni escaleras).
             bool sees = !ElsewhereInHouse && !Crossing && CanSeePlayer();
             // Mientras se mete a su rincón va sigiloso: solo se lanza si estás cerca (TickStalk lo revisa).
@@ -141,7 +149,27 @@ namespace Sotano6.AI
 
             TickRule();
             TickFootsteps();
+            UpdateHeadLook(sees);
             TryCatch();
+        }
+
+        float _doorPauseUntil;
+
+        /// <summary>Una puerta cerrada lo detiene un momento mientras la abre de un empujón.</summary>
+        public void BlockedByDoor(float seconds)
+        {
+            _doorPauseUntil = Mathf.Max(_doorPauseUntil, Time.time + seconds);
+        }
+
+        ClownAnimator _animCache;
+        bool _animLooked;
+
+        /// <summary>Mientras te ve, gira la cabeza siguiéndote.</summary>
+        void UpdateHeadLook(bool sees)
+        {
+            if (!_animLooked) { _animCache = GetComponent<ClownAnimator>(); _animLooked = true; }
+            if (_animCache == null) return;
+            _animCache.LookTarget = sees && _player != null && (Current == State.Chase || Current == State.Stalk) ? _player.HeadPosition : (Vector3?)null;
         }
 
         // ---------- Estados ----------
@@ -294,6 +322,17 @@ namespace Sotano6.AI
                 var cell = Cell(predicted);
                 if (!_layout.InBounds(cell)) predicted = _lastKnown;
                 StartSearch(predicted);
+                return;
+            }
+
+            // Modo escape (pedido del usuario): al verte se queda quieto mirándote, girando la cabeza, unos 2 s.
+            // Si te deja de ver, va caminando lento a buscarte; si te sigue viendo, camina rápido hacia ti.
+            if (profile.stareTime > 0f && !_fastChase)
+            {
+                var to = Flat(_player.transform.position - transform.position);
+                if (to.sqrMagnitude > 0.01f)
+                    transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(to.normalized), 60f * Time.deltaTime);
+                if (!sees && _stateTimer > 1.2f) StartSearch(_lastKnown);
                 return;
             }
 

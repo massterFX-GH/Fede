@@ -167,6 +167,24 @@ namespace Sotano6.Escape
             w = Mathf.Min(w, h * 16f / 9f);
             float y = kind == 2 ? b.max.y - h / 2f - 0.06f : Mathf.Clamp(b.min.y + b.size.y * 0.55f, b.min.y + h / 2f + 0.1f, b.max.y - h / 2f - 0.05f);
             var front = new Vector3(b.center.x, y, b.max.z + 0.02f);
+            if (kind == 2)
+            {
+                // Pedido del usuario: o los monitores viejos o la pantalla de cámaras, no las dos encimadas.
+                // Se esconden los monitores (su collider se queda) y la pantalla va sola sobre un pie.
+                foreach (var rend in prop.GetComponentsInChildren<Renderer>(true)) rend.enabled = false;
+                w = 1.2f;
+                h = w * 9f / 16f;
+                y = b.min.y + 1.3f;
+                front = new Vector3(b.center.x, y, b.center.z);
+                var stand = Placeholder.Mat("cctv_stand", new Color(0.12f, 0.12f, 0.13f), smoothness: 0.5f);
+                var foot = new GameObject("Pie de la pantalla").transform;
+                foot.SetParent(prop, false);
+                foot.localPosition = new Vector3(b.center.x, b.min.y, b.center.z - 0.05f);
+                var ls0 = prop.lossyScale;
+                foot.localScale = new Vector3(1f / Mathf.Max(0.0001f, ls0.x), 1f / Mathf.Max(0.0001f, ls0.y), 1f / Mathf.Max(0.0001f, ls0.z));
+                Placeholder.Box("Base", foot, new Vector3(0f, 0.02f, 0f), new Vector3(0.6f, 0.04f, 0.4f), stand, collider: false);
+                Placeholder.Box("Poste", foot, new Vector3(0f, 0.5f, 0f), new Vector3(0.07f, 1f, 0.07f), stand, collider: false);
+            }
 
             var panel = new GameObject("Pantalla de cámaras").transform;
             panel.SetParent(prop, false);
@@ -195,6 +213,40 @@ namespace Sotano6.Escape
             box.size = new Vector3(w + 0.1f, h + 0.1f, 0.15f);
             panel.gameObject.AddComponent<SecurityScreen>();
             return true;
+        }
+
+        Transform _wakeScreen;
+        int _wakeIndex = -1;
+
+        /// <summary>
+        /// En el cuarto donde despiertas siempre hay una pantalla con las cámaras (pedido del usuario): un carrito
+        /// con tele junto a ti, mirando hacia donde estás. Se mueve a cada cuarto donde despiertas.
+        /// </summary>
+        public void PlaceWakeScreen(Vector3 worldPos, Vector3 lookAt)
+        {
+            if (Feeds.Count == 0) return;
+            if (_wakeScreen == null)
+            {
+                _wakeScreen = new GameObject("Pantalla del cuarto donde despiertas").transform;
+                _wakeScreen.SetParent(transform, false);
+                var cartMat = Placeholder.Mat("cctv_cart", new Color(0.2f, 0.2f, 0.22f), smoothness: 0.5f);
+                Placeholder.Box("Carrito", _wakeScreen, new Vector3(0f, 0.45f, 0f), new Vector3(0.8f, 0.9f, 0.5f), cartMat);
+                Placeholder.Box("Repisa", _wakeScreen, new Vector3(0f, 0.25f, 0.05f), new Vector3(0.74f, 0.03f, 0.42f), Placeholder.Mat("cctv_frame", new Color(0.04f, 0.04f, 0.045f), smoothness: 0.7f), collider: false);
+                var tv = new GameObject("Tele").transform;
+                tv.SetParent(_wakeScreen, false);
+                tv.localPosition = new Vector3(0f, 0.9f, 0f);
+                Placeholder.Box("Caja", tv, new Vector3(0f, 0.3f, -0.05f), new Vector3(0.78f, 0.56f, 0.3f), Placeholder.Mat("cctv_frame", new Color(0.04f, 0.04f, 0.045f), smoothness: 0.7f), collider: false);
+                if (AddPanel(tv, 1, Random.Range(0, Feeds.Count))) _wakeIndex = _screens.Count - 1;
+            }
+            var dir = lookAt - worldPos;
+            dir.y = 0f;
+            _wakeScreen.SetPositionAndRotation(worldPos, dir.sqrMagnitude > 0.01f ? Quaternion.LookRotation(dir) : Quaternion.identity);
+            if (_wakeIndex >= 0 && _wakeIndex < _screens.Count)
+            {
+                var sc = _screens[_wakeIndex];
+                sc.pos = sc.r != null ? sc.r.transform.position : worldPos;
+                _screens[_wakeIndex] = sc;
+            }
         }
 
         Feed MakeFeed(HouseArea a, HouseRoom r, int number)

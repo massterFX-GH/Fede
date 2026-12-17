@@ -51,7 +51,7 @@ namespace Sotano6.Core
         /// El tiempo está detenido: desde que empieza la noche hasta que terminas de leer la nota por primera vez.
         /// Los payasos no se mueven ni te pueden atrapar. Las siguientes lecturas ya no lo detienen.
         /// </summary>
-        public bool EscapeTimeStopped => EscapeActive && _escapeRun != null && (!_escapeRun.IntroRead || EscapeUI.FirstNoteOpen);
+        public bool EscapeTimeStopped => EscapeActive && _escapeRun != null && (!_escapeRun.IntroRead || EscapeUI.FirstNoteOpen || _escapeCutscene);
 
         /// <summary>Cuarto donde está el jugador ahora.</summary>
         public string EscapeRoomName
@@ -86,7 +86,9 @@ namespace Sotano6.Core
             string dailyKey = EscapeExits.TodayKey;
             int seed = debugSeed != 0 ? debugSeed : daily ? EscapeExits.DailySeed(dailyKey) : Random.Range(1, int.MaxValue);
             var rng = new System.Random(seed);
-            var run = new EscapeRun { Character = character, Seed = seed, StartTime = Time.time, Daily = daily, DailyKey = dailyKey };
+            var diff = EscapeDifficulty.Current;
+            var run = new EscapeRun { Character = character, Seed = seed, StartTime = Time.time, Daily = daily, DailyKey = dailyKey, Difficulty = diff };
+            run.Lives = run.MaxLives = EscapeDifficulty.Lives(diff);
             run.Night = PlayerPrefs.GetInt(EscapeNightKey, 0) + 1;
             PlayerPrefs.SetInt(EscapeNightKey, run.Night);
 
@@ -106,18 +108,26 @@ namespace Sotano6.Core
             // La nota de instrucciones cae enfrente de ti; los acertijos se reparten uno por zona.
             var introPos = FloorBuilder.CellCenter(cell) + Quaternion.Euler(0f, wakeYaw, 0f) * Vector3.forward * 1.6f + Vector3.up * 0.02f;
             EscapePuzzles.Setup(run, rng, area, introPos);
+            // La palanca de la escalera de bomberos: en cualquier zona menos la azotea.
+            EscapePlaceLever(rng, null);
 
             _escapeBusy = false;
             _escapeSawBackrooms = false;
+            EscapeResetScares();
             _escapeUpstairsTimer = 10f;
 
             Characters.Apply(_player, character);
-            // La linterna empieza a medias.
+            // La dificultad: cansancio y ruido.
+            _player.staminaDrain *= EscapeDifficulty.StaminaDrain(diff);
+            _player.walkNoise *= EscapeDifficulty.Noise(diff);
+            _player.runNoise *= EscapeDifficulty.Noise(diff);
+            // La linterna empieza a medias (más llena en fácil, más vacía en difícil).
             _player.AddBattery(-1f);
-            _player.AddBattery(0.65f);
+            _player.AddBattery(EscapeDifficulty.Battery(diff));
 
             EscapeBuildHouse();
             EscapeEnterArea(area, FloorBuilder.CellCenter(cell) + Vector3.up * 0.05f, wakeYaw);
+            EscapePlaceWakeScreen(area, cell, wakeYaw);
             EscapeSpawnClowns(rng, area);
             // Mira casi al frente: la nota flota enfrente, a media altura.
             _player.SetPitch(6f);
@@ -205,6 +215,7 @@ namespace Sotano6.Core
             }
             _houseLinks = HouseBuilder.BuildWalkableLinks();
             _securityCams = SecurityCams.Build(_escapeRun, _house, _houseLinks.transform);
+            _fireLadder = FireLadder.Build(_houseLinks.transform, _escapeRun);
         }
 
         /// <summary>
@@ -315,8 +326,8 @@ namespace Sotano6.Core
             var houseAreas = new List<string>();
             foreach (var a in HouseArea.All)
                 if (!IsBackroomsArea(a.Id) && a.Id != playerArea.Id) houseAreas.Add(a.Id);
-            var start = houseAreas.Count > 0 ? houseAreas[rng.Next(houseAreas.Count)] : playerArea.Id;
-            var house = EscapeSpawnClown(_escapeRun.ClownId, start, 12f);
+            var start = EscapeFarArea(rng, houseAreas, playerArea.Id);
+            var house = EscapeSpawnClown(_escapeRun.ClownId, start ?? playerArea.Id, EscapeDifficulty.WakeWait(_escapeRun.Difficulty));
             foreach (var a in HouseArea.All)
                 if (!IsBackroomsArea(a.Id)) house.Region.Add(a.Id);
 
@@ -324,6 +335,13 @@ namespace Sotano6.Core
             others.Remove(_escapeRun.ClownId);
             var otherId = others.Count > 0 ? others[rng.Next(others.Count)] : _escapeRun.ClownId;
             var back = EscapeSpawnClown(otherId, HouseArea.Backrooms, 0f);
+            // En los backrooms vive lejos de la puerta de gis de regreso.
+            var gisBack = HouseArea.Get(HouseArea.Backrooms).Link(HouseArea.ChalkBackId);
+            if (gisBack != null && _house.TryGetValue(HouseArea.Backrooms, out var bf))
+            {
+                var far = EscapeFarCell(bf.Layout, gisBack.Cell, 3);
+                back.Relocate(HouseArea.Backrooms, bf, FloorBuilder.CellCenter(far) + AreaUp(HouseArea.Backrooms), 0f);
+            }
             back.Region.Add(HouseArea.Backrooms);
             back.Region.Add(HouseArea.Pools);
         }
@@ -332,12 +350,13 @@ namespace Sotano6.Core
         {
             var floor = _house[areaId];
             var cell = GridPath.RandomCell(floor.Layout);
-            var profile = EscapeClownProfile(clownId, _escapeRun.NightNumber);
+            var profile = EscapeClownProfile(clownId, _escapeRun.NightNumber, _escapeRun.Difficulty);
             var go = profile.Spawn(FloorBuilder.CellCenter(cell) + AreaUp(areaId), _clownRoot);
             var brain = go.AddComponent<ClownBrain>();
             brain.Init(floor.Layout, _player, profile, wait);
             brain.SetArea(areaId, floor);
             brain.ClownId = clownId;
+            brain.stalkGap *= EscapeDifficulty.StalkGap(_escapeRun.Difficulty);
             _clowns.Add(brain);
             return brain;
         }
@@ -349,13 +368,14 @@ namespace Sotano6.Core
             {
                 if (c == null) continue;
                 // Cada noche es un poco más rápido, ve y oye más lejos.
-                if (!string.IsNullOrEmpty(c.ClownId)) c.profile = EscapeClownProfile(c.ClownId, _escapeRun.NightNumber);
+                if (!string.IsNullOrEmpty(c.ClownId)) c.profile = EscapeClownProfile(c.ClownId, _escapeRun.NightNumber, _escapeRun.Difficulty);
                 var options = new List<string>();
                 foreach (var a in c.Region) if (a != playerArea && _house.ContainsKey(a)) options.Add(a);
-                string target = options.Count > 0 ? options[rng.Next(options.Count)] : playerArea;
+                // Qué tan lejos queda depende de la dificultad (en fácil, a varias zonas de ti).
+                string target = EscapeFarArea(rng, options, playerArea) ?? playerArea;
                 if (!_house.TryGetValue(target, out var floor)) continue;
                 var cell = target == playerArea ? EscapeFarCell(floor.Layout, playerCell, 4) : GridPath.RandomCell(floor.Layout);
-                c.Relocate(target, floor, FloorBuilder.CellCenter(cell) + AreaUp(target), 10f);
+                c.Relocate(target, floor, FloorBuilder.CellCenter(cell) + AreaUp(target), EscapeDifficulty.WakeWait(_escapeRun.Difficulty));
             }
         }
 
@@ -371,10 +391,13 @@ namespace Sotano6.Core
         }
 
         /// <summary>
-        /// Copia del perfil del payaso con su regla del modo escape y la dificultad de la noche
+        /// Copia del perfil del payaso con su regla del modo escape, la dificultad elegida y la de la noche
         /// (cada noche es un poco más rápido, ve y oye más lejos y revisa más escondites).
+        /// Pedido del usuario: siempre caminan lento (también al verte); al verte se quedan quietos mirándote
+        /// unos 2 s y, si te siguen viendo, caminan hacia ti 3 veces más rápido. Corriendo no te alcanzan
+        /// (ver <see cref="ClownBrain"/>: lo rápido nunca pasa del 90 % de tu carrera), pero cansado sí.
         /// </summary>
-        static ClownProfile EscapeClownProfile(string id, int night)
+        static ClownProfile EscapeClownProfile(string id, int night, Difficulty diff)
         {
             var p = Object.Instantiate(ClownProfile.Get(id));
             switch (id)
@@ -397,13 +420,37 @@ namespace Sotano6.Core
                     break;
             }
             float k = night - 1;
-            p.patrolSpeed *= 1f + 0.06f * k;
-            p.investigateSpeed *= 1f + 0.06f * k;
-            p.chaseSpeed *= 1f + 0.05f * k;
-            p.sightRange *= 1f + 0.06f * k;
-            p.hearingMul *= 1f + 0.1f * k;
-            p.lockerCheckChance = Mathf.Min(0.8f, p.lockerCheckChance + 0.08f * k);
+            float slow = 1.35f * EscapeDifficulty.ClownSpeed(diff) * (1f + 0.05f * k);
+            p.patrolSpeed = slow;
+            p.investigateSpeed = slow * 1.15f;
+            p.chaseSpeed = slow * 3f;
+            p.stareTime = EscapeDifficulty.Stare(diff);
+            p.sightRange *= EscapeDifficulty.Sight(diff) * (1f + 0.06f * k);
+            p.hearingMul *= EscapeDifficulty.Hearing(diff) * (1f + 0.1f * k);
+            p.loseSightTime *= EscapeDifficulty.LoseSight(diff);
+            p.lockerCheckChance = Mathf.Clamp(p.lockerCheckChance + 0.08f * k + EscapeDifficulty.LockerCheck(diff), 0.05f, 0.85f);
             return p;
+        }
+
+        /// <summary>
+        /// Una zona de <paramref name="options"/> a por lo menos las zonas de distancia que pide la dificultad;
+        /// si ninguna llega, la más lejana. Null si no hay opciones.
+        /// </summary>
+        string EscapeFarArea(System.Random rng, List<string> options, string playerArea)
+        {
+            if (options == null || options.Count == 0) return null;
+            int need = EscapeDifficulty.WakeHops(_escapeRun.Difficulty);
+            var ok = new List<string>();
+            string best = null;
+            int bestHops = -1;
+            foreach (var a in options)
+            {
+                int hops = EscapeHops(a, playerArea);
+                if (hops < 0) hops = 9;
+                if (hops >= need) ok.Add(a);
+                if (hops > bestHops) { bestHops = hops; best = a; }
+            }
+            return ok.Count > 0 ? ok[rng.Next(ok.Count)] : best;
         }
 
         static Vector2Int EscapeFarCell(FloorLayout l, Vector2Int from, int minDistance)
@@ -646,9 +693,10 @@ namespace Sotano6.Core
             else if (_escapeTitlePending && _escapeRun.IntroRead)
             {
                 _escapeTitlePending = false;
-                GameUI.ShowTitle(_escapeRun.Daily ? $"RETO DEL DÍA · NOCHE 1 DE {EscapeRun.StartLives}" : $"NOCHE 1 DE {EscapeRun.StartLives}",
+                GameUI.ShowTitle(_escapeRun.Daily ? $"RETO DEL DÍA · NOCHE 1 DE {_escapeRun.MaxLives}" : $"NOCHE 1 DE {_escapeRun.MaxLives}",
                     EscapeRun.HintFor(_escapeRun.ClownId));
             }
+            if (!EscapeTimeStopped) EscapeTickScares();
 
             // Subir o bajar caminando: la zona cambia en cuanto pisas el otro piso.
             if (_escapeArea != null && HouseArea.IsHouse(_escapeArea.Id) && !_escapeBusy)
@@ -808,6 +856,7 @@ namespace Sotano6.Core
                 if (_house.TryGetValue(run.Area, out var dropFloor) && dropFloor.Root != null) HouseBuilder.SpawnItem(it, dropFloor.Root.transform);
             }
             run.Lives--;
+            run.Catches++;
 
             yield return new WaitForSecondsRealtime(2.2f);
             if (run.Lives <= 0)
@@ -822,14 +871,23 @@ namespace Sotano6.Core
             yield return GameUI.Fade(1f, 0.6f);
             var rng = new System.Random(Random.Range(1, int.MaxValue));
             EscapePickWake(rng, run.Area, room != null ? room.Key : '\0', out var area, out var cell, out var roomName);
-            EscapeEnterArea(area, FloorBuilder.CellCenter(cell) + Vector3.up * 0.05f, (float)rng.NextDouble() * 360f);
+            float yaw = (float)rng.NextDouble() * 360f;
+            EscapeEnterArea(area, FloorBuilder.CellCenter(cell) + Vector3.up * 0.05f, yaw);
+            EscapePlaceWakeScreen(area, cell, yaw);
+            // El payaso recoge la escalera de bomberos y esconde la palanca en otro lugar.
+            EscapeRetractLadder(rng);
             // Los payasos quedan lejos: en otra zona o al otro lado de la casa. Nunca encima de ti al despertar.
             EscapeScatterClowns(rng, area.Id, cell);
             State = GameState.Playing;
             SetCursorLocked(true);
             string left = run.Lives == 1 ? "Es la última noche" : $"Te quedan {run.Lives} noches";
-            GameUI.ShowTitle($"NOCHE {run.NightNumber} DE {EscapeRun.StartLives}", run.Lives == 1 ? "Última noche. El payaso está furioso." : "El payaso es más rápido esta noche.");
-            GameUI.Toast($"Despertaste en: {roomName}. {left}");
+            GameUI.ShowTitle($"NOCHE {run.NightNumber} DE {run.MaxLives}", run.Lives == 1 ? "Última noche. El payaso está furioso." : "El payaso es más rápido esta noche.");
+            if (run.LadderRetracted)
+            {
+                run.LadderRetracted = false;
+                GameUI.Toast($"Despertaste en: {roomName}. {left}. El payaso recogió la escalera de bomberos y escondió la palanca en otro lugar");
+            }
+            else GameUI.Toast($"Despertaste en: {roomName}. {left}");
             yield return GameUI.Fade(0f, 0.8f);
         }
     }

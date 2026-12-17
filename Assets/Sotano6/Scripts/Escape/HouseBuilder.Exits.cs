@@ -72,6 +72,7 @@ namespace Sotano6.Escape
                 use.size = new Vector3(width + 0.4f, 2.2f, 1f);
                 use.isTrigger = true;
                 use.gameObject.AddComponent<ExitDoor>().State = e;
+                ExitParts.ShowAll(go, e);
 
                 if (!e.Open) BuildBoards(e.Cell, e.Side, root, width);
             }

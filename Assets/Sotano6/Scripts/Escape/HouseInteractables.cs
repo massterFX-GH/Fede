@@ -42,6 +42,14 @@ namespace Sotano6.Escape
             HorrorAudio.PlayAt(_open ? "sfx_puerta_abrir" : "sfx_puerta_cerrar", transform.position, 0.6f * factor);
         }
 
+        /// <summary>Susto: se cierra de golpe sola.</summary>
+        public void SlamShut()
+        {
+            if (!_open) return;
+            SetOpen(false, transform.position);
+            HorrorAudio.PlayAt("sfx_puerta_cerrar", transform.position, 1f, 30f);
+        }
+
         void SetOpen(bool open, Vector3 from)
         {
             _open = open;
@@ -84,6 +92,10 @@ namespace Sotano6.Escape
                 d.y = 0f;
                 if (d.sqrMagnitude < 1.8f * 1.8f)
                 {
+                    // Le cuesta abrirla: se queda un momento forcejeando (más en fácil).
+                    var run = gm.Escape;
+                    float pause = run == null ? 1.2f : run.Difficulty == Difficulty.Easy ? 2.2f : run.Difficulty == Difficulty.Hard ? 0.9f : 1.5f;
+                    c.BlockedByDoor(pause);
                     SetOpen(true, c.transform.position);
                     HorrorAudio.PlayAt("sfx_puerta_abrir", center, 0.9f);
                     break;

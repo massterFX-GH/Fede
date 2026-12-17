@@ -81,6 +81,15 @@ namespace Sotano6.AI
             // Las referencias de velocidad se escalan con el tamaño del payaso.
             walkReference *= Mathf.Max(0.3f, scale);
             runReference *= Mathf.Max(0.3f, scale);
+            // Mejor aún: la velocidad a la que de verdad avanzan los pies en la animación de caminar, para que
+            // los pasos vayan acordes a lo que se desplaza (pedido del usuario: no "patinar").
+            float natural = NaturalSpeed(_clips[(int)Role.Walk], animator);
+            if (natural > 0.35f && natural < 3.5f)
+            {
+                runReference *= natural / walkReference;
+                walkReference = natural;
+            }
+            Debug.Log($"[Sotano6] {name}: velocidad natural al caminar {walkReference:0.00} m/s (medida {natural:0.00}).");
 
             _graph = PlayableGraph.Create("Payaso " + name);
             _graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
@@ -101,6 +110,63 @@ namespace Sotano6.AI
             _lastPos = transform.position;
             Weights();
             return true;
+        }
+
+        /// <summary>
+        /// Metros por segundo que avanza el cuerpo con la animación de caminar a velocidad 1. Usa el movimiento de
+        /// la raíz del clip; si el clip camina "en su lugar", lo estima por cuánto se mueven los pies.
+        /// Devuelve 0 si no se pudo medir.
+        /// </summary>
+        static float NaturalSpeed(AnimationClip clip, Animator animator)
+        {
+            if (clip == null || animator == null || clip.length <= 0.05f) return 0f;
+            float world = Mathf.Abs(animator.transform.lossyScale.y);
+            var avg = clip.averageSpeed;
+            float flat = new Vector2(avg.x, avg.z).magnitude;
+            if (flat > 0.05f)
+                return flat * (animator.isHuman ? animator.humanScale : 1f) * world;
+
+            // En su lugar: cada pie va de adelante hacia atrás lo que avanza el cuerpo mientras pisa (~60 % del ciclo).
+            if (!animator.isHuman) return 0f;
+            var l = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            var hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+            if (l == null || hips == null) return 0f;
+            float min = float.MaxValue, max = float.MinValue;
+            try
+            {
+                const int samples = 24;
+                for (int i = 0; i < samples; i++)
+                {
+                    clip.SampleAnimation(animator.gameObject, clip.length * i / samples);
+                    float z = Vector3.Dot(l.position - hips.position, animator.transform.forward);
+                    min = Mathf.Min(min, z);
+                    max = Mathf.Max(max, z);
+                }
+            }
+            catch (System.Exception) { return 0f; }
+            float range = max - min;
+            if (range <= 0.05f) return 0f;
+            return range / 0.6f / clip.length;
+        }
+
+        /// <summary>Hacia dónde gira la cabeza (el jugador cuando te ve); null = la deja como va la animación.</summary>
+        public Vector3? LookTarget { get; set; }
+        float _lookWeight;
+        Vector3 _lookPoint;
+
+        void ApplyHeadLook(float dt)
+        {
+            if (_head == null) return;
+            if (LookTarget.HasValue) _lookPoint = LookTarget.Value;
+            _lookWeight = Mathf.MoveTowards(_lookWeight, LookTarget.HasValue && !_catching ? 1f : 0f, dt * 3f);
+            if (_lookWeight <= 0.001f) return;
+            var fwd = transform.forward;
+            var to = _lookPoint - _head.position;
+            if (to.sqrMagnitude < 0.01f) return;
+            // Máximo 75° para no romperle el cuello.
+            var clamped = Vector3.RotateTowards(fwd, to.normalized, 75f * Mathf.Deg2Rad, 0f);
+            var delta = Quaternion.FromToRotation(fwd, clamped);
+            _head.rotation = Quaternion.Slerp(_head.rotation, delta * _head.rotation, _lookWeight);
         }
 
         /// <summary>
@@ -218,13 +284,14 @@ namespace Sotano6.AI
             _walkRunBlend = Mathf.MoveTowards(_walkRunBlend, targetRun, dt * 3f);
 
             // Velocidad de reproducción acorde a la velocidad real, para que no "patine".
-            float walkRate = Mathf.Clamp(_speed / walkReference, 0.6f, 2.3f);
+            float walkRate = Mathf.Clamp(_speed / walkReference, 0.6f, 3.2f);
             float runRate = Mathf.Clamp(_speed / runReference, 0.7f, 1.6f);
             _playables[(int)Role.Walk].SetSpeed(walkRate);
             _playables[(int)Role.Run].SetSpeed(runRate);
 
             for (int r = 0; r < 3; r++) Loop(r);
             Weights();
+            ApplyHeadLook(dt);
         }
 
         void Loop(int r)
