@@ -4,6 +4,7 @@ using Sotano6.Core;
 using Sotano6.Gameplay;
 using Sotano6.UI;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 namespace Sotano6.Player
 {
@@ -84,6 +85,12 @@ namespace Sotano6.Player
             _pivot.SetParent(transform, false);
             _pivot.localPosition = new Vector3(0f, 1.6f, 0f);
 
+            BuildCamera();
+        }
+
+        /// <summary>Pone la cámara (y la linterna) en la cabeza del jugador; si no hay cámara, crea una.</summary>
+        void BuildCamera()
+        {
             Cam = Camera.main;
             if (Cam == null)
             {
@@ -110,6 +117,34 @@ namespace Sotano6.Player
             Flashlight.shadows = Application.isMobilePlatform ? LightShadows.Hard : LightShadows.Soft;
         }
 
+        /// <summary>
+        /// Se asegura de que la cámara siga en la cabeza del jugador. Se llama antes y después de armar una zona:
+        /// si estaba en un escondite la saca, y si se perdió (por ejemplo, se borró junto con el escondite) crea otra.
+        /// </summary>
+        public void EnsureCamera()
+        {
+            if (_hiddenIn != null) Unhide();
+            else if (!ReferenceEquals(_hiddenIn, null)) { _hiddenIn = null; HoldingBreath = false; _cc.enabled = true; }
+            if (Cam == null)
+            {
+                bool flashOn = Flashlight != null && Flashlight.enabled;
+                BuildCamera();
+                Flashlight.enabled = flashOn;
+                var data = Cam.GetUniversalAdditionalCameraData();
+                if (data != null) data.renderPostProcessing = true;
+                Debug.LogWarning("[Sotano6] Se perdió la cámara del jugador y se creó otra.");
+                return;
+            }
+            if (Cam.transform.parent != _pivot)
+            {
+                Cam.transform.SetParent(_pivot, false);
+                Cam.transform.localPosition = Vector3.zero;
+                Cam.transform.localRotation = Quaternion.identity;
+            }
+            if (!Cam.gameObject.activeSelf) Cam.gameObject.SetActive(true);
+            Cam.enabled = true;
+        }
+
         /// <summary>Inclina la mirada hacia arriba (negativo) o hacia abajo (positivo), en grados.</summary>
         public void SetPitch(float degrees)
         {
@@ -134,6 +169,8 @@ namespace Sotano6.Player
 
         void Update()
         {
+            // Red de seguridad: nunca dejar la pantalla en negro por quedarse sin cámara.
+            if (Cam == null || (!ReferenceEquals(_hiddenIn, null) && _hiddenIn == null)) EnsureCamera();
             var gm = GameManager.Instance;
             if (gm == null || gm.State != GameManager.GameState.Playing || GameUI.KeypadOpen || Sotano6.Escape.EscapeUI.Blocking) return;
             var input = GameInput.Instance;
@@ -236,7 +273,8 @@ namespace Sotano6.Player
             if (wants && Breath > 0f)
             {
                 HoldingBreath = true;
-                Breath = Mathf.Max(0f, Breath - breathDrain * Time.deltaTime);
+                // Aguantar la respiración dura 3 veces más que el valor base.
+                Breath = Mathf.Max(0f, Breath - breathDrain / 3f * Time.deltaTime);
                 if (Breath <= 0f)
                 {
                     // Se acabó el aire: bocanada que se oye desde fuera del casillero.

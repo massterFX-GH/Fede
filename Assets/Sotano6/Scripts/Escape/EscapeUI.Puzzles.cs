@@ -112,7 +112,7 @@ namespace Sotano6.Escape
 
         void DrawLocksHud(GameManager gm, EscapeRun run, float w, float h)
         {
-            float bw = 330, x = w - bw - 18, y = 104;
+            float bw = Mathf.Min(330f, w * 0.3f), x = w - bw - 18, y = 104;
             if (!run.IntroRead)
             {
                 Fill(new Rect(x, y, bw, 36), new Color(0f, 0f, 0f, 0.45f));

@@ -156,6 +156,8 @@ namespace Sotano6.Core
 
         void EscapeBuild(HouseArea area, Vector3 playerPos, float yaw, float clownGrace)
         {
+            // Antes de borrar la zona, la cámara no puede quedarse dentro (por ejemplo, en un escondite).
+            _player.EnsureCamera();
             if (_floor != null) Destroy(_floor.Root);
             foreach (var c in _clowns) if (c != null) Destroy(c.gameObject);
             _clowns.Clear();
@@ -175,6 +177,7 @@ namespace Sotano6.Core
             Power.ResetForFloor(0.7f, enabled: false);
 
             _player.Teleport(playerPos, yaw);
+            _player.EnsureCamera();
             // El susto gira la cámara hacia el payaso; al despertar tiene que volver a mirar al frente.
             _player.Cam.transform.localRotation = Quaternion.identity;
             if (_escapeClownArea == area.Id)
@@ -480,7 +483,7 @@ namespace Sotano6.Core
             SetCursorLocked(true);
             string left = run.Lives == 1 ? "Es la última noche" : $"Te quedan {run.Lives} noches";
             GameUI.ShowTitle($"NOCHE {run.NightNumber} DE {EscapeRun.StartLives}", run.Lives == 1 ? "Última noche. El payaso está furioso." : "El payaso es más rápido esta noche.");
-            GameUI.Toast($"Despertaste en: {roomName}. {left}. Lo que ya hiciste se queda");
+            GameUI.Toast($"Despertaste en: {roomName}. {left}");
             yield return GameUI.Fade(0f, 0.8f);
         }
     }
