@@ -372,6 +372,16 @@ namespace Sotano6.Escape
                 var st2 = new GUIStyle(_paper) { fontSize = 13, fontStyle = FontStyle.Italic };
                 st2.normal.textColor = pending > 0 ? new Color(0.6f, 0.08f, 0.06f) : new Color(0.14f, 0.1f, 0.08f, 0.5f);
                 GUI.Label(new Rect(lx + 20, ly + 21, lw - 20, 20), mark, st2);
+                // Cómo se llega a lo que no está en la casa: backrooms por la puerta de gis, albercas por el tobogán.
+                string route = a.Id == HouseArea.Backrooms ? $"entrada: puerta de gis ({HouseArea.Get(HouseArea.ChalkArea)?.Name})"
+                             : a.Id == HouseArea.Pools ? "entrada: tobogán azul de los backrooms" : null;
+                if (route != null)
+                {
+                    var st3 = new GUIStyle(_paper) { fontSize = 13 };
+                    st3.normal.textColor = new Color(0.1f, 0.25f, 0.6f);
+                    GUI.Label(new Rect(lx + 20, ly + 39, lw - 20, 20), route, st3);
+                    ly += 18;
+                }
                 ly += 48;
             }
         }
