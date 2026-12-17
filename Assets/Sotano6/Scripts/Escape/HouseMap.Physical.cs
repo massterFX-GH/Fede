@@ -165,10 +165,10 @@ namespace Sotano6.Escape
 
             // 2) Escotilla del cuarto de servicio (planta baja, muro este, z 2) al sótano (muro este, z 6).
             //    Arriba un pasillito angosto con el hueco de la escotilla; se baja por una escalera empinada.
-            list.Add(Hatch("escotilla_servicio", "escotilla_cimientos", HouseArea.Basement, top: 0f, mirror: false));
+            list.Add(HatchModule("escotilla_servicio", "escotilla_cimientos", HouseArea.Basement, top: 0f, mirror: false));
 
             // 3) Escotilla del techo (planta alta, muro oeste, z 6) a la azotea (muro oeste, z 2).
-            list.Add(Hatch("escotilla_azotea", "escotilla_techo", HouseArea.Upper, top: 2f * H, mirror: true));
+            list.Add(HatchModule("escotilla_azotea", "escotilla_techo", HouseArea.Upper, top: 2f * H, mirror: true));
 
             // 4) Cancel de la terraza: la sala da directo al jardín (mismo nivel, solo el umbral).
             var glass = new LinkModule { LinkA = "cancel_terraza", LinkB = "cancel_jardin", Look = HouseArea.Ground };
@@ -207,7 +207,7 @@ namespace Sotano6.Escape
         /// Medidas del lado este (x 28 a 30.9); <paramref name="mirror"/> la voltea al lado oeste (x 0 a -2.9).
         /// La puerta de arriba queda en z 2 y la de abajo en z 6.
         /// </summary>
-        static LinkModule Hatch(string topLink, string bottomLink, string look, float top, bool mirror)
+        static LinkModule HatchModule(string topLink, string bottomLink, string look, float top, bool mirror)
         {
             const float H = HouseArea.StoryHeight;
             float bottom = top - H, wb = bottom - 0.2f, wt = top + 2.8f;

@@ -151,7 +151,7 @@ namespace Sotano6.Escape
             var body = new GUIStyle(_paper) { fontSize = 22, alignment = TextAnchor.UpperCenter };
             body.normal.textColor = new Color(0.88f, 0.86f, 0.82f, a);
             float pw = Mathf.Min(900, w - 80);
-            GUI.Label(new Rect(w / 2 - pw / 2, h * 0.16f, pw, 50), run.Daily ? "RETO DEL DÍA" : $"NOCHE {run.Night}", head);
+            GUI.Label(new Rect(w / 2 - pw / 2, h * 0.16f, pw, 50), run.Daily ? "RETO DEL DÍA" : $"NOCHE {run.NightNumber} DE {EscapeRun.StartLives}", head);
             GUI.Label(new Rect(w / 2 - pw / 2, h * 0.16f + 70, pw, h * 0.55f), EscapePuzzles.StoryText(run), body);
 
             if (t < 1.5f) return;

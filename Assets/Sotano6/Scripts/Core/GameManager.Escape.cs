@@ -27,6 +27,7 @@ namespace Sotano6.Core
         float _escapeUpstairsTimer;
         bool _escapeSawBackrooms;
         bool _escapeBusy;
+        bool _escapeTitlePending;
         /// <summary>Escaleras, escotillas y túnel de verdad entre las zonas de la casa.</summary>
         GameObject _houseLinks;
         /// <summary>Luces de cada zona que quedaron prendidas al armarla (se apagan si estás lejos, para que no traspasen losas).</summary>
@@ -118,11 +119,9 @@ namespace Sotano6.Core
             _player.SetPitch(6f);
             State = GameState.Playing;
             // Primero la pantalla negra que cuenta qué pasa; luego despiertas (el tiempo sigue detenido hasta leer la nota).
-            EscapeUI.OpenStory(() =>
-            {
-                GameUI.ShowTitle(daily ? $"RETO DEL DÍA · NOCHE 1 DE {EscapeRun.StartLives}" : $"NOCHE 1 DE {EscapeRun.StartLives}", EscapeRun.HintFor(run.ClownId));
-                GameUI.Toast($"Despertaste en: {roomName}. Hay una nota flotando enfrente de ti: léela");
-            });
+            // El letrero de la noche sale hasta cerrar la nota, para no taparla.
+            _escapeTitlePending = true;
+            EscapeUI.OpenStory(() => GameUI.Toast($"Despertaste en: {roomName}. Lee la nota que flota enfrente de ti"));
         }
 
         /// <summary>Elige un cuarto donde despertar (distinto de <paramref name="avoidRoom"/>).</summary>
@@ -639,6 +638,12 @@ namespace Sotano6.Core
             if (State != GameState.Playing) return;
             // Con el tiempo detenido (antes de leer la nota) el reloj de la noche no corre.
             if (EscapeTimeStopped) _escapeRun.StartTime += Time.deltaTime;
+            else if (_escapeTitlePending && _escapeRun.IntroRead)
+            {
+                _escapeTitlePending = false;
+                GameUI.ShowTitle(_escapeRun.Daily ? $"RETO DEL DÍA · NOCHE 1 DE {EscapeRun.StartLives}" : $"NOCHE 1 DE {EscapeRun.StartLives}",
+                    EscapeRun.HintFor(_escapeRun.ClownId));
+            }
 
             // Subir o bajar caminando: la zona cambia en cuanto pisas el otro piso.
             if (_escapeArea != null && HouseArea.IsHouse(_escapeArea.Id) && !_escapeBusy)

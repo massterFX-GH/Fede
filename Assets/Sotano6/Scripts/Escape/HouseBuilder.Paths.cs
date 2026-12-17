@@ -176,9 +176,10 @@ namespace Sotano6.Escape
             Placeholder.Box("Marco escotilla", parent, c + side * (w / 2f - 0.04f) + Vector3.up * 0.02f, new Vector3(0.08f, 0.04f, 1.2f), wood, collider: false).transform.rotation = Quaternion.LookRotation(flat);
             Placeholder.Box("Marco escotilla", parent, c - side * (w / 2f - 0.04f) + Vector3.up * 0.02f, new Vector3(0.08f, 0.04f, 1.2f), wood, collider: false).transform.rotation = Quaternion.LookRotation(flat);
             Placeholder.Box("Marco escotilla", parent, top + Vector3.up * 0.02f, new Vector3(w, 0.04f, 0.08f), wood, collider: false).transform.rotation = Quaternion.LookRotation(flat);
-            // La tapa, levantada contra el muro de atrás.
-            var lid = Placeholder.Box("Tapa escotilla", parent, top - flat * 0.1f + Vector3.up * 0.6f, new Vector3(w - 0.1f, 1.2f, 0.05f), wood, collider: false);
-            lid.transform.rotation = Quaternion.LookRotation(flat) * Quaternion.Euler(-12f, 0f, 0f);
+            // La tapa, abierta y recargada contra el muro de afuera (no tapa la vista hacia abajo).
+            var outward = new Vector3(Mathf.Sign(top.x - 14f), 0f, 0f);
+            var lid = Placeholder.Box("Tapa escotilla", parent, c + outward * (w / 2f - 0.05f) + Vector3.up * 0.55f, new Vector3(0.05f, 1.0f, 1.15f), wood);
+            lid.transform.rotation = Quaternion.LookRotation(flat);
         }
 
         // ---------- Muros: donde termina el paso, y escalones entre pisos de distinta altura ----------
