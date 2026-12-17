@@ -229,10 +229,18 @@ namespace Sotano6.Escape
                 var cells = area.CellsOf(room.Key);
                 if (cells.Count == 0) continue;
                 Vector2 sum = Vector2.zero;
-                foreach (var c in cells) sum += new Vector2(c.x, c.y);
+                int minX = int.MaxValue, maxX = int.MinValue;
+                foreach (var c in cells)
+                {
+                    sum += new Vector2(c.x, c.y);
+                    minX = Mathf.Min(minX, c.x);
+                    maxX = Mathf.Max(maxX, c.x);
+                }
                 sum /= cells.Count;
                 float cx = ox + (sum.x + 0.5f) * cp, cy = oy + (area.Height - 0.5f - sum.y) * cp;
-                GUI.Label(new Rect(cx - cp, cy - 18, cp * 2, 36), room.Name, _mapLabel);
+                // El nombre no sale del ancho del cuarto (en cuartos angostos se parte en dos renglones).
+                float nameW = Mathf.Max(cp - 6f, (maxX - minX + 1) * cp - 6f);
+                GUI.Label(new Rect(cx - nameW / 2f, cy - 20, nameW, 40), room.Name, _mapLabel);
             }
             // Escaleras y puertas a otras zonas.
             foreach (var link in area.Links)
@@ -242,7 +250,9 @@ namespace Sotano6.Escape
                 Fill(new Rect(p.x - 7, p.y - 7, 14, 14), new Color(0.15f, 0.35f, 0.75f));
                 var st = new GUIStyle(_mapTiny);
                 st.normal.textColor = new Color(0.1f, 0.25f, 0.6f);
-                GUI.Label(new Rect(p.x - 60, p.y + 6, 120, 30), "→ " + (to != null ? to.Name : link.ToArea), st);
+                // Que la etiqueta no se salga del plano (tapaba la lista de zonas).
+                float lx0 = Mathf.Clamp(p.x - 60, mapR.x, mapR.xMax - 120);
+                GUI.Label(new Rect(lx0, p.y + 6, 120, 30), "→ " + (to != null ? to.Name : link.ToArea), st);
             }
             // Salidas de esta zona: rojas si están abiertas esta noche, grises si están bloqueadas.
             foreach (var ex in run.Exits)

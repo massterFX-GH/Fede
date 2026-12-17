@@ -287,7 +287,9 @@ namespace Sotano6.Escape
                 GUI.Label(new Rect(0, h * 0.18f, w, 80), "NO ESCAPASTE", _title);
                 GUI.Label(new Rect(0, h * 0.18f + 80, w, 34), $"{gm.CaughtBy} te atrapó las {EscapeRun.StartLives} noches", new GUIStyle(_label) { alignment = TextAnchor.MiddleCenter });
             }
-            GUI.Label(new Rect(0, h * 0.18f + 160, w, 30), "Cada partida cambian las salidas abiertas, los acertijos y el payaso. Hay 4 finales distintos.", new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter });
+            // Al ganar, debajo de los avisos de desbloqueo (antes se encimaba con "¡Desbloqueaste a …!").
+            float tipY = run.Won ? h * 0.08f + 292 : h * 0.18f + 160;
+            GUI.Label(new Rect(0, tipY, w, 30), "Cada partida cambian las salidas abiertas, los acertijos y el payaso. Hay 4 finales distintos.", new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter });
 
             float bx = w / 2 - 140, by = h * 0.55f;
             if (GUI.Button(new Rect(bx, by, 280, 64), run.Daily ? "Repetir el reto" : "Jugar otra vez", _button)) gm.StartEscape(run.Character, run.Daily);
