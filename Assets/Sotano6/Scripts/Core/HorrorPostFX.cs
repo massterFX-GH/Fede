@@ -191,6 +191,8 @@ namespace Sotano6.Core
                     float d = Vector3.Distance(c.transform.position, p);
                     float t = 1f - Mathf.Clamp01(d / dangerDistance);
                     if (c.Current == ClownBrain.State.Chase) t = Mathf.Max(t, 0.6f);
+                    // Uno que acecha quieto apenas se siente (un latido suave), para no delatarlo.
+                    else if (c.Stalking) t = Mathf.Min(t, 0.3f);
                     target = Mathf.Max(target, t);
                 }
                 if (gm.Power != null && gm.Power.Enabled && gm.Power.Blackout) target = Mathf.Max(target, 0.3f);

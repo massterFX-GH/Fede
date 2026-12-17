@@ -34,7 +34,7 @@ namespace Sotano6.AI
             {
                 if (c == null) continue;
                 if (c.Current == ClownBrain.State.Chase) anyChasing = true;
-                if (c.Current == ClownBrain.State.Chase || c.Current == ClownBrain.State.Suspicious || c.Current == ClownBrain.State.Search)
+                if (c.Current == ClownBrain.State.Chase || c.Current == ClownBrain.State.Suspicious || c.Current == ClownBrain.State.Search || c.Current == ClownBrain.State.Stalk)
                     anyBusy = true;
             }
 

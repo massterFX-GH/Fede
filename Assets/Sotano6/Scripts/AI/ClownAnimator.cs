@@ -39,6 +39,8 @@ namespace Sotano6.AI
         float _walkRunBlend;
         float _moveBlend;
         Transform _head;
+        /// <summary>Hueso de la cabeza (o del cuello), si el modelo lo tiene.</summary>
+        public Transform Head => _head;
         Transform _lookCam;
         float _catchStart;
         GameObject _model;

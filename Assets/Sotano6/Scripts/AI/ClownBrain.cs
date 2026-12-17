@@ -17,9 +17,9 @@ namespace Sotano6.AI
     /// - abren casilleros mientras buscan, más a menudo cuanto más te escondes;
     /// - cada uno tiene su regla propia (ver <see cref="ClownRule"/>).
     /// </summary>
-    public class ClownBrain : MonoBehaviour
+    public partial class ClownBrain : MonoBehaviour
     {
-        public enum State { Waiting, Patrol, Suspicious, Search, Chase, GoToHiding, CheckLocker, Guard, Ambush }
+        public enum State { Waiting, Patrol, Suspicious, Search, Chase, GoToHiding, CheckLocker, Guard, Ambush, Stalk }
 
         public ClownProfile profile;
         public State Current { get; private set; } = State.Waiting;
@@ -60,6 +60,7 @@ namespace Sotano6.AI
             _feet = HorrorAudio.Make3DSource(gameObject, 18f);
             _feet.loop = true;
             _vocalTimer = Random.Range(10f, 25f);
+            InitStalk();
         }
 
         void OnEnable() => NoiseSystem.OnNoise += HandleNoise;
@@ -93,7 +94,7 @@ namespace Sotano6.AI
 
                 if (Current != State.Chase && Current != State.GoToHiding)
                 {
-                    HorrorAudio.PlayOn(_voice, HorrorAudio.Clip.Laugh, 1f);
+                    OnSpotted(Current == State.Stalk);
                     float radius = profile.rule == ClownRule.Summon ? 999f : profile.alertRadius;
                     gm.AlertClowns(this, pos, radius);
                 }
@@ -112,6 +113,7 @@ namespace Sotano6.AI
                 case State.CheckLocker: TickSpot(alwaysCatch: false); break;
                 case State.Guard: TickGuard(); break;
                 case State.Ambush: TickAmbush(); break;
+                case State.Stalk: TickStalk(); break;
             }
 
             TickRule();
@@ -137,6 +139,7 @@ namespace Sotano6.AI
 
         void TickPatrol()
         {
+            if (TryStartStalk()) return;
             if (FollowPath(profile.patrolSpeed)) PathTo(FloorBuilder.CellCenter(GridPath.RandomCell(_layout)));
         }
 
@@ -266,7 +269,7 @@ namespace Sotano6.AI
                 return;
             }
 
-            float speed = profile.chaseSpeed * SpeedMul;
+            float speed = profile.chaseSpeed * SpeedMul * LungeMul;
             var flatDist = Flat(_player.transform.position - transform.position).magnitude;
             if (sees && flatDist < 7f)
             {
@@ -488,7 +491,8 @@ namespace Sotano6.AI
 
         void TickFootsteps()
         {
-            bool moving = Current == State.Chase || Current == State.Patrol || Current == State.Search || Current == State.Suspicious;
+            bool stalkWalk = Current == State.Stalk && !_stalkArrived;
+            bool moving = Current == State.Chase || Current == State.Patrol || Current == State.Search || Current == State.Suspicious || stalkWalk;
             bool chase = Current == State.Chase;
 
             // Tararea, cascabeles o risa lejana de vez en cuando mientras patrulla: se le oye antes de verlo.
@@ -507,7 +511,7 @@ namespace Sotano6.AI
             var feet = HorrorAudio.File(chase ? "sfx_payaso_corre" : "sfx_payaso_pasos");
             if (feet != null && _feet != null)
             {
-                float target = moving ? (chase ? 0.9f : 0.45f) : 0f;
+                float target = moving ? (chase ? 0.9f : stalkWalk ? 0.22f : 0.45f) : 0f;
                 if (_feet.clip != feet)
                 {
                     _feet.clip = feet;

@@ -8,6 +8,7 @@ namespace Sotano6.Audio
     /// Música y ambiente según el momento del juego, con fundido entre pistas:
     /// menú, exploración, persecución (cuando un payaso te persigue), backrooms, victoria y atrapado.
     /// El ambiente cambia con la zona de la casa (casa de noche, jardín, búnker, backrooms).
+    /// En la persecución, entre más cerca está el payaso, la música se acelera y sube, y entra una respiración agitada.
     /// Se crea solo al arrancar el juego; no hace falta ponerlo en la escena.
     /// </summary>
     public class MusicDirector : MonoBehaviour
@@ -17,6 +18,9 @@ namespace Sotano6.Audio
         public float fadeSeconds = 1.5f;
         [Tooltip("Segundos que sigue la música de persecución después de perderte.")]
         public float chaseHold = 5f;
+        [Tooltip("Cuánto se acelera la música de persecución con el payaso encima (0.12 = 12 %).")]
+        public float chaseSpeedUp = 0.12f;
+        [Range(0f, 1f)] public float stressVolume = 0.55f;
 
         AudioSource[] _music;
         AudioSource[] _amb;
@@ -25,6 +29,8 @@ namespace Sotano6.Audio
         float _musicTarget = 1f;
         float _chaseUntil = -1f;
         float _tick;
+        float _intensity;
+        AudioSource _stress;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -39,6 +45,7 @@ namespace Sotano6.Audio
         {
             _music = new[] { Source(true), Source(true) };
             _amb = new[] { Source(true), Source(true) };
+            _stress = Source(true);
         }
 
         AudioSource Source(bool loop)
@@ -63,8 +70,33 @@ namespace Sotano6.Audio
                 _musicTarget = musicLevel;
                 SwitchAmbience(amb);
             }
+            TickIntensity();
             Fade(_music, _musicCur, musicVolume * _musicTarget);
             Fade(_amb, _ambCur, ambienceVolume);
+        }
+
+        /// <summary>Entre más cerca el payaso que persigue: música más rápida y fuerte, y respiración agitada.</summary>
+        void TickIntensity()
+        {
+            var gm = GameManager.Instance;
+            float target = gm != null ? gm.ChaseIntensity : 0f;
+            _intensity = Mathf.MoveTowards(_intensity, target, Time.unscaledDeltaTime * (target > _intensity ? 1.5f : 0.4f));
+
+            bool chaseMusic = _musicName == "mus_persecucion";
+            float pitch = chaseMusic ? 1f + chaseSpeedUp * _intensity : 1f;
+            var cur = _music[_musicCur];
+            cur.pitch = Mathf.MoveTowards(cur.pitch, pitch, Time.unscaledDeltaTime * 0.2f);
+            if (chaseMusic) _musicTarget = 1.1f + 0.5f * _intensity;
+
+            float stress = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.35f, 1f, _intensity)) * stressVolume;
+            if (stress > 0.01f && !_stress.isPlaying)
+            {
+                _stress.clip = HorrorAudio.File("sfx_respiracion_miedo");
+                if (_stress.clip != null) _stress.Play();
+            }
+            _stress.volume = Mathf.MoveTowards(_stress.volume, stress, Time.unscaledDeltaTime * 0.8f);
+            _stress.pitch = 1f + 0.1f * _intensity;
+            if (stress <= 0.01f && _stress.volume <= 0.01f && _stress.isPlaying) _stress.Stop();
         }
 
         void Decide(out string music, out bool loop, out float level, out string amb)
@@ -131,6 +163,7 @@ namespace Sotano6.Audio
             if (name == _musicName) return;
             _musicName = name;
             _musicCur = 1 - _musicCur;
+            _music[_musicCur].pitch = 1f;
             Begin(_music[_musicCur], name, loop);
         }
 
