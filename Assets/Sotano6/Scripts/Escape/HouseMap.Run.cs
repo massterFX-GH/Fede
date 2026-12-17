@@ -100,6 +100,10 @@ namespace Sotano6.Escape
             }
             // Un cuarto puede haber quedado partido en dos pedazos: cada pedazo suelto se une a un vecino.
             FixSplitRooms(grid, W, H);
+            // Si aun así quedó algún cuarto partido (al unir pedazos se puede partir otro), cada pedazo extra pasa a ser
+            // un cuarto propio. Así todos los cuartos son de una pieza y el árbol de puertas llega a todos (antes
+            // podía quedar un cuarto cerrado, sin salida).
+            SplitLeftoverPieces(grid, W, H);
 
             var rows = new string[H];
             for (int y = 0; y < H; y++)
@@ -201,6 +205,46 @@ namespace Sotano6.Escape
             var kind = r < 0.55 ? DoorKind.Arch : r < 0.8 ? DoorKind.Open : DoorKind.Door;
             area.Door(a, b, kind);
             pairs.Add((a, b));
+        }
+
+        static void SplitLeftoverPieces(char[,] grid, int w, int h)
+        {
+            const string spare = "abcdefghijklmnopqrstuvwxyz0123456789";
+            var used = new HashSet<char>();
+            for (int x = 0; x < w; x++)
+                for (int y = 0; y < h; y++)
+                    used.Add(grid[x, y]);
+            int s = 0;
+            var visited = new bool[w, h];
+            var firstPiece = new HashSet<char>();
+            for (int x = 0; x < w; x++)
+                for (int y = 0; y < h; y++)
+                {
+                    if (visited[x, y]) continue;
+                    char k = grid[x, y];
+                    var piece = new List<Vector2Int>();
+                    var q = new Queue<Vector2Int>();
+                    q.Enqueue(new Vector2Int(x, y));
+                    visited[x, y] = true;
+                    while (q.Count > 0)
+                    {
+                        var c = q.Dequeue();
+                        piece.Add(c);
+                        foreach (var d in DirUtil.Cardinals)
+                        {
+                            var n = c + DirUtil.Offset(d);
+                            if (n.x < 0 || n.y < 0 || n.x >= w || n.y >= h || visited[n.x, n.y] || grid[n.x, n.y] != k) continue;
+                            visited[n.x, n.y] = true;
+                            q.Enqueue(n);
+                        }
+                    }
+                    if (firstPiece.Add(k)) continue;
+                    while (s < spare.Length && used.Contains(spare[s])) s++;
+                    if (s >= spare.Length) break;
+                    char nk = spare[s++];
+                    used.Add(nk);
+                    foreach (var c in piece) grid[c.x, c.y] = nk;
+                }
         }
 
         static void FixSplitRooms(char[,] grid, int w, int h)

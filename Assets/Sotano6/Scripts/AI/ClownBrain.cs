@@ -519,8 +519,31 @@ namespace Sotano6.AI
             if (_player.IsHidden) return;
             if (ElsewhereInHouse && !Crossing) return;
             var d = _player.transform.position - transform.position;
-            if (Mathf.Abs(d.y) < 1.5f && Flat(d).magnitude < profile.catchDistance * profile.scale)
+            if (Mathf.Abs(d.y) < 1.5f && Flat(d).magnitude < profile.catchDistance * profile.scale && !WallBetweenPlayer())
                 Catch();
+        }
+
+        /// <summary>
+        /// ¿Hay una pared (o cualquier cosa sólida) entre el payaso y el jugador? Así no te atrapa a través de la
+        /// pared de un cuarto vecino (pasaba en los backrooms: te atrapaba sin que se viera).
+        /// </summary>
+        bool WallBetweenPlayer()
+        {
+            var from = transform.position + Vector3.up * 1.0f;
+            var to = _player.transform.position + Vector3.up * 1.0f;
+            var dir = to - from;
+            float dist = dir.magnitude;
+            if (dist < 0.05f) return false;
+            var hits = Physics.RaycastAll(from, dir / dist, dist, ~0, QueryTriggerInteraction.Ignore);
+            foreach (var h in hits)
+            {
+                if (h.collider == null) continue;
+                if (h.collider.transform.IsChildOf(transform)) continue;
+                if (h.collider.GetComponentInParent<PlayerController>() == _player) continue;
+                if (h.collider.GetComponentInParent<ClownBrain>() != null) continue;
+                return true;
+            }
+            return false;
         }
 
         void TickFootsteps()
