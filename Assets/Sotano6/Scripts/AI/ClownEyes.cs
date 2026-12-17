@@ -24,6 +24,7 @@ namespace Sotano6.AI
         float _level;
         float _flareUntil;
         float _k = 1f;
+        float _blinkPhase;
 
         public static ClownEyes Attach(ClownBrain brain)
         {
@@ -37,6 +38,7 @@ namespace Sotano6.AI
 
         void Start()
         {
+            _blinkPhase = Random.value * 4.3f;
             var p = _brain != null ? _brain.profile : null;
             string id = p != null ? p.displayName.ToLowerInvariant() : "";
             _color = id.Contains("mini") ? new Color(0.75f, 1f, 0.2f)
@@ -98,7 +100,7 @@ namespace Sotano6.AI
             _level = Mathf.MoveTowards(_level, target, Time.deltaTime * (target > _level ? 4f : 0.8f));
 
             // Parpadeo: de vez en cuando se apagan un instante.
-            float blink = Mathf.Repeat(Time.time + GetInstanceID() * 0.37f, 4.3f) < 0.12f ? 0.05f : 1f;
+            float blink = Mathf.Repeat(Time.time + _blinkPhase, 4.3f) < 0.12f ? 0.05f : 1f;
             float hdr = Mathf.Lerp(0.6f, 7f, Mathf.Clamp01(_level)) * Mathf.Max(1f, _level) * blink;
             var c = _color * hdr;
             c.a = 1f;

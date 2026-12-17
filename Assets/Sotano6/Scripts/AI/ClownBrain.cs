@@ -84,6 +84,8 @@ namespace Sotano6.AI
             }
 
             bool sees = CanSeePlayer();
+            // Mientras se mete a su rincón va sigiloso: solo se lanza si estás cerca (TickStalk lo revisa).
+            if (sees && Current == State.Stalk && !_stalkArrived) sees = false;
             if (sees)
             {
                 var pos = _player.transform.position;

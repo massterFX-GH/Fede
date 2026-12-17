@@ -104,8 +104,8 @@ namespace Sotano6.AI
         }
 
         /// <summary>
-        /// Apoya los pies en el piso con la pose ya animada (se hace en los primeros cuadros):
-        /// la caja del modelo en reposo no sirve, porque las animaciones cambian la altura de la cadera.
+        /// Apoya los pies en el piso con la pose ya animada (se hace en los primeros cuadros): con animaciones
+        /// de otro modelo (Beta usa las de Duffy) el cuerpo no queda a la altura de la pose del archivo.
         /// </summary>
         public void GroundFeet(float height)
         {
