@@ -30,6 +30,10 @@ namespace Sotano6.Core
         bool _escapeTitlePending;
         /// <summary>Escaleras, escotillas y túnel de verdad entre las zonas de la casa.</summary>
         GameObject _houseLinks;
+        SecurityCams _securityCams;
+
+        /// <summary>Cámaras de seguridad de la noche (las pantallas de la casa las muestran).</summary>
+        public SecurityCams EscapeCams => EscapeActive ? _securityCams : null;
         /// <summary>Luces de cada zona que quedaron prendidas al armarla (se apagan si estás lejos, para que no traspasen losas).</summary>
         readonly Dictionary<string, List<(Light light, FlickerLight flicker)>> _areaLights = new Dictionary<string, List<(Light, FlickerLight)>>();
 
@@ -200,6 +204,7 @@ namespace Sotano6.Core
                 _house[a.Id] = f;
             }
             _houseLinks = HouseBuilder.BuildWalkableLinks();
+            _securityCams = SecurityCams.Build(_escapeRun, _house, _houseLinks.transform);
         }
 
         /// <summary>

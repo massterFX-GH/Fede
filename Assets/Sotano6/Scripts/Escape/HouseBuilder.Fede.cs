@@ -107,6 +107,8 @@ namespace Sotano6.Escape
 
                 case LinkStyle.ExitDoor:
                 {
+                    // En la alberca, a un lado de la puerta EXIT sale el tobogán azul por el que caíste.
+                    if (link.ToLink == "tobogan_azul") SlideOutlet(go, new Vector3(1.7f, 0f, 0f));
                     var door = Plain("exit_door", new Color(0.55f, 0.57f, 0.58f), 0.4f);
                     Placeholder.Box("Puerta", go, new Vector3(0f, 1.08f, 0.04f), new Vector3(1.1f, 2.14f, 0.06f), door, collider: false);
                     Placeholder.Box("Barra", go, new Vector3(0f, 1.0f, 0.12f), new Vector3(0.9f, 0.06f, 0.08f), steel, collider: false);
@@ -156,10 +158,8 @@ namespace Sotano6.Escape
         static void SlideMouth(Transform go, Vector3 at, Color color, bool sad)
         {
             var body = Plain("slide_" + (sad ? "blue" : "pink"), color, 0.6f);
-            var ring = Placeholder.Shape(PrimitiveType.Cylinder, "Tobogán", go, at + new Vector3(0f, 0.9f, 0.08f), new Vector3(1.2f, 0.06f, 1.2f), body);
-            ring.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            var mouth = Placeholder.Shape(PrimitiveType.Cylinder, "Boca", go, at + new Vector3(0f, 0.9f, 0.12f), new Vector3(0.95f, 0.02f, 0.95f), Placeholder.Mat("black", Color.black));
-            mouth.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            // Un tubo que sale de la pared con el hoyo oscuro adentro: se ve la profundidad del tobogán.
+            SlideTube(go, at + new Vector3(0f, 0.9f, 0f), Quaternion.identity, 0.6f, 0.85f, body);
             var face = Placeholder.Mat("face_black", new Color(0.03f, 0.03f, 0.03f));
             var plate = Glow("face_plate_" + (sad ? "s" : "h"), Color.Lerp(color, Color.white, 0.6f), 0.6f);
             Placeholder.Box("Letrero", go, at + new Vector3(0f, 2.05f, 0.04f), new Vector3(0.5f, 0.5f, 0.03f), plate, collider: false);
@@ -170,6 +170,96 @@ namespace Sotano6.Escape
                 float x = i * 0.05f;
                 float y = 1.95f + (sad ? 1f : -1f) * (0.04f - Mathf.Abs(i) * 0.018f) * (Mathf.Abs(i) == 2 ? 1.6f : 1f);
                 Placeholder.Box("Boca", go, at + new Vector3(x, y, 0.06f), new Vector3(0.05f, 0.02f, 0.01f), face, collider: false);
+            }
+        }
+
+        /// <summary>
+        /// Tubo de tobogán: por fuera del color del tobogán y por dentro oscuro, cada vez más negro hacia el fondo
+        /// (el hoyo). <paramref name="rot"/> orienta el tubo; su boca queda hacia +z local.
+        /// </summary>
+        static void SlideTube(Transform parent, Vector3 mouthBase, Quaternion rot, float radius, float length, Material body)
+        {
+            var t = new GameObject("Tubo del tobogán").transform;
+            t.SetParent(parent, false);
+            t.localPosition = mouthBase;
+            t.localRotation = rot;
+            var outer = new GameObject("Por fuera");
+            outer.transform.SetParent(t, false);
+            outer.AddComponent<MeshFilter>().sharedMesh = TubeMesh(radius, length, false);
+            outer.AddComponent<MeshRenderer>().sharedMaterial = body;
+            // Por dentro: anillos que se oscurecen hacia el fondo y un fondo negro (no se ve dónde termina).
+            const int rings = 6;
+            for (int i = 0; i < rings; i++)
+            {
+                float k = i / (rings - 1f);
+                var inner = new GameObject("Por dentro");
+                inner.transform.SetParent(t, false);
+                inner.transform.localPosition = new Vector3(0f, 0f, length * (1f - (i + 1f) / rings));
+                inner.AddComponent<MeshFilter>().sharedMesh = TubeMesh(radius - 0.03f, length / rings + 0.005f, true);
+                var c = Color.Lerp(new Color(0.18f, 0.2f, 0.26f), Color.black, k);
+                inner.AddComponent<MeshRenderer>().sharedMaterial = Placeholder.Mat("slide_inside_" + i, c, smoothness: 0.6f);
+            }
+            var back = Placeholder.Shape(PrimitiveType.Cylinder, "Fondo", t, new Vector3(0f, 0f, 0.01f), new Vector3(radius * 2f, 0.005f, radius * 2f), Placeholder.Mat("black", Color.black));
+            back.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            // Labio en la boca: un anillo (tubo cortito más ancho), sin tapa al frente.
+            var lip = new GameObject("Borde");
+            lip.transform.SetParent(t, false);
+            lip.transform.localPosition = new Vector3(0f, 0f, length - 0.04f);
+            lip.AddComponent<MeshFilter>().sharedMesh = TubeMesh(radius + 0.05f, 0.06f, false);
+            lip.AddComponent<MeshRenderer>().sharedMaterial = body;
+            var col = t.gameObject.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 0f, length / 2f);
+            col.size = new Vector3(radius * 2f, radius * 2f, length);
+        }
+
+        static Dictionary<(float, float, bool), Mesh> _tubes;
+
+        /// <summary>Tubo abierto (sin tapas) a lo largo de +z, con las caras hacia afuera o hacia adentro.</summary>
+        static Mesh TubeMesh(float radius, float length, bool inward)
+        {
+            var key = (radius, length, inward);
+            if (_tubes == null) _tubes = new Dictionary<(float, float, bool), Mesh>();
+            if (_tubes.TryGetValue(key, out var m) && m != null) return m;
+            const int seg = 24;
+            var v = new Vector3[(seg + 1) * 2];
+            var n = new Vector3[v.Length];
+            var uv = new Vector2[v.Length];
+            // De los dos lados (así no importa desde dónde se mire); la luz usa la normal de afuera o de adentro.
+            var tri = new int[seg * 12];
+            for (int i = 0; i <= seg; i++)
+            {
+                float a = i * Mathf.PI * 2f / seg;
+                var d = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
+                v[i * 2] = d * radius;
+                v[i * 2 + 1] = d * radius + Vector3.forward * length;
+                n[i * 2] = n[i * 2 + 1] = inward ? -d : d;
+                uv[i * 2] = new Vector2(i / (float)seg, 0f);
+                uv[i * 2 + 1] = new Vector2(i / (float)seg, 1f);
+            }
+            for (int i = 0; i < seg; i++)
+            {
+                int a0 = i * 2, a1 = a0 + 1, b0 = a0 + 2, b1 = a0 + 3, k = i * 12;
+                tri[k] = a0; tri[k + 1] = a1; tri[k + 2] = b0; tri[k + 3] = b0; tri[k + 4] = a1; tri[k + 5] = b1;
+                tri[k + 6] = a0; tri[k + 7] = b0; tri[k + 8] = a1; tri[k + 9] = b0; tri[k + 10] = b1; tri[k + 11] = a1;
+            }
+            m = new Mesh { name = "Tubo", vertices = v, normals = n, uv = uv, triangles = tri };
+            m.RecalculateBounds();
+            _tubes[key] = m;
+            return m;
+        }
+
+        /// <summary>Donde caes en la alberca: el tubo azul sale de la pared con una rampa que baja al agua.</summary>
+        static void SlideOutlet(Transform go, Vector3 at)
+        {
+            var body = Plain("slide_blue", new Color(0.2f, 0.4f, 0.95f), 0.6f);
+            SlideTube(go, at + new Vector3(0f, 1.5f, 0f), Quaternion.Euler(15f, 0f, 0f), 0.55f, 0.7f, body);
+            // Rampa: canal azul que baja de la boca del tubo hasta el piso.
+            var ramp = Placeholder.Box("Rampa del tobogán", go, at + new Vector3(0f, 0.85f, 1.35f), new Vector3(1.0f, 0.06f, 1.6f), body, collider: false);
+            ramp.transform.localRotation = Quaternion.Euler(32f, 0f, 0f);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                var side = Placeholder.Box("Borde", go, at + new Vector3(s * 0.5f, 0.98f, 1.35f), new Vector3(0.05f, 0.22f, 1.6f), body, collider: false);
+                side.transform.localRotation = Quaternion.Euler(32f, 0f, 0f);
             }
         }
 

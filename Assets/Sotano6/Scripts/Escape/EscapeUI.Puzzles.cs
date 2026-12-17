@@ -13,7 +13,7 @@ namespace Sotano6.Escape
     /// </summary>
     public partial class EscapeUI
     {
-        enum Overlay { None, Note, Padlock, Story }
+        enum Overlay { None, Note, Padlock, Story, Cameras }
 
         Overlay _overlay;
         bool _mapSide;
@@ -44,6 +44,18 @@ namespace Sotano6.Escape
             ui._overlay = Overlay.Story;
             ui._afterStory = after;
             ui._overlayOpened = Time.unscaledTime;
+            gm.SetCursorLocked(false);
+        }
+
+        /// <summary>Abre las cámaras de seguridad (al usar una pantalla de la casa). El tiempo NO se detiene.</summary>
+        public static void OpenCameras()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || gm.EscapeCams == null) return;
+            var ui = Ensure(gm);
+            ui._overlay = Overlay.Cameras;
+            ui._overlayOpened = Time.unscaledTime;
+            gm.EscapeCams.Viewing = true;
             gm.SetCursorLocked(false);
         }
 
@@ -80,6 +92,8 @@ namespace Sotano6.Escape
         {
             _blockFrame = Time.frameCount;
             var wasStory = _overlay == Overlay.Story;
+            var gmc = GameManager.Instance;
+            if (_overlay == Overlay.Cameras && gmc != null && gmc.EscapeCams != null) gmc.EscapeCams.Viewing = false;
             _overlay = Overlay.None;
             _padCallback = null;
             _firstNote = false;
@@ -135,8 +149,54 @@ namespace Sotano6.Escape
             }
             if (_overlay == Overlay.Note) DrawIntroNote(gm, run, w, h);
             else if (_overlay == Overlay.Story) DrawStory(gm, run, w, h);
+            else if (_overlay == Overlay.Cameras) DrawCameras(gm, w, h);
             else DrawPadlock(run, w, h);
             return true;
+        }
+
+        // ---------- Cámaras de seguridad ----------
+
+        void DrawCameras(GameManager gm, float w, float h)
+        {
+            var cams = gm.EscapeCams;
+            Fill(new Rect(0, 0, w, h), new Color(0f, 0f, 0f, 0.92f));
+            if (cams == null || cams.Feeds.Count == 0) { CloseOverlay(); return; }
+            var head = new GUIStyle(_paperHead) { fontSize = 24 };
+            head.normal.textColor = new Color(0.7f, 0.95f, 0.75f);
+            GUI.Label(new Rect(0, 14, w, 34), "CÁMARAS DE SEGURIDAD", head);
+
+            float pad = 14f, top = 60f, bottom = 50f;
+            float cw = (w - pad * 3f) / 2f, ch = (h - top - bottom - pad) / 2f;
+            // Que cada cuadro quede 16:9.
+            if (cw / ch > 16f / 9f) cw = ch * 16f / 9f; else ch = cw * 9f / 16f;
+            float x0 = (w - (cw * 2f + pad)) / 2f;
+            var label = new GUIStyle(_hudBox) { fontSize = 14, fontStyle = FontStyle.Bold };
+            var alert = new GUIStyle(label) { fontSize = 20, alignment = TextAnchor.UpperRight };
+            alert.normal.textColor = new Color(1f, 0.2f, 0.15f);
+            bool blink = Mathf.Repeat(Time.unscaledTime, 1f) < 0.6f;
+            for (int i = 0; i < cams.Feeds.Count && i < 4; i++)
+            {
+                var f = cams.Feeds[i];
+                var r = new Rect(x0 + (i % 2) * (cw + pad), top + (i / 2) * (ch + pad), cw, ch);
+                Fill(new Rect(r.x - 2, r.y - 2, r.width + 4, r.height + 4), f.Motion ? new Color(0.8f, 0.1f, 0.08f) : new Color(0.25f, 0.3f, 0.26f));
+                if (f.Texture != null) GUI.DrawTexture(r, f.Texture, ScaleMode.StretchToFill, false);
+                // Líneas de la imagen, para que se sienta cámara vieja.
+                for (float y = r.y; y < r.yMax; y += 4f) Fill(new Rect(r.x, y, r.width, 1f), new Color(0f, 0f, 0f, 0.18f));
+                GUI.Label(new Rect(r.x + 8, r.y + 6, r.width - 16, 22), f.Label, label);
+                if (blink) GUI.Label(new Rect(r.x + 8, r.yMax - 26, 80, 22), "● REC", new GUIStyle(label) { normal = { textColor = new Color(1f, 0.25f, 0.2f) } });
+                if (f.Motion && blink) GUI.Label(new Rect(r.x, r.y + 30, r.width - 10, 30), "¡MOVIMIENTO!", alert);
+            }
+
+            bool touch = GameInput.Instance != null && GameInput.Instance.TouchMode;
+            var hint = new GUIStyle(_hudBox) { alignment = TextAnchor.MiddleCenter, fontSize = 15 };
+            GUI.Label(new Rect(0, h - 40, w, 30), touch ? "Toca para salir · el payaso sigue moviéndose" : "E, Esc o clic para salir · el payaso sigue moviéndose", hint);
+            var e = Event.current;
+            if (Time.unscaledTime - _overlayOpened > 0.25f &&
+                (e.type == EventType.MouseDown || (e.type == EventType.KeyDown && (e.keyCode == KeyCode.E || e.keyCode == KeyCode.Escape || e.keyCode == KeyCode.Tab))))
+            {
+                e.Use();
+                CloseOverlay();
+            }
         }
 
         // ---------- Pantalla negra del inicio ----------
