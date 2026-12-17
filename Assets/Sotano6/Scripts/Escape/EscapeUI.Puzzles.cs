@@ -13,7 +13,7 @@ namespace Sotano6.Escape
     /// </summary>
     public partial class EscapeUI
     {
-        enum Overlay { None, Note, Padlock }
+        enum Overlay { None, Note, Padlock, Story }
 
         Overlay _overlay;
         bool _mapSide;
@@ -29,12 +29,34 @@ namespace Sotano6.Escape
         // antes que al jugador: sin esto, la misma E volvía a abrir la nota que estabas mirando.
         int _blockFrame = -10;
 
-        /// <summary>Abre la nota de instrucciones (de frente o ya volteada en el mapa).</summary>
-        public static void OpenIntroNote(bool map)
+        /// <summary>La primera lectura de la nota de instrucciones: mientras está abierta el tiempo sigue detenido.</summary>
+        public static bool FirstNoteOpen => _instance != null && _instance._firstNote && _instance._overlay == Overlay.Note;
+
+        bool _firstNote;
+        Action _afterStory;
+
+        /// <summary>Pantalla negra del inicio que cuenta qué está pasando. Al cerrarla corre <paramref name="after"/>.</summary>
+        public static void OpenStory(Action after)
         {
             var gm = GameManager.Instance;
             if (gm == null) return;
             var ui = Ensure(gm);
+            ui._overlay = Overlay.Story;
+            ui._afterStory = after;
+            ui._overlayOpened = Time.unscaledTime;
+            gm.SetCursorLocked(false);
+        }
+
+        /// <summary>Abre la nota de instrucciones (de frente o ya volteada en el mapa).</summary>
+        public static void OpenIntroNote(bool map) => OpenIntroNote(map, false);
+
+        /// <param name="first">Primera vez que la lees: el tiempo sigue detenido hasta que la cierres.</param>
+        public static void OpenIntroNote(bool map, bool first)
+        {
+            var gm = GameManager.Instance;
+            if (gm == null) return;
+            var ui = Ensure(gm);
+            ui._firstNote = first;
             ui._overlay = Overlay.Note;
             ui._mapSide = map;
             ui._overlayOpened = Time.unscaledTime;
@@ -57,8 +79,16 @@ namespace Sotano6.Escape
         void CloseOverlay()
         {
             _blockFrame = Time.frameCount;
+            var wasStory = _overlay == Overlay.Story;
             _overlay = Overlay.None;
             _padCallback = null;
+            _firstNote = false;
+            if (wasStory)
+            {
+                var after = _afterStory;
+                _afterStory = null;
+                after?.Invoke();
+            }
             var gm = GameManager.Instance;
             if (gm != null && gm.State == GameManager.GameState.Playing) gm.SetCursorLocked(true);
         }
@@ -104,8 +134,39 @@ namespace Sotano6.Escape
                 return false;
             }
             if (_overlay == Overlay.Note) DrawIntroNote(gm, run, w, h);
+            else if (_overlay == Overlay.Story) DrawStory(gm, run, w, h);
             else DrawPadlock(run, w, h);
             return true;
+        }
+
+        // ---------- Pantalla negra del inicio ----------
+
+        void DrawStory(GameManager gm, EscapeRun run, float w, float h)
+        {
+            Fill(new Rect(0, 0, w, h), Color.black);
+            float t = Time.unscaledTime - _overlayOpened;
+            float a = Mathf.Clamp01(t / 1.2f);
+            var head = new GUIStyle(_paperHead) { fontSize = 34 };
+            head.normal.textColor = new Color(0.75f, 0.08f, 0.06f, a);
+            var body = new GUIStyle(_paper) { fontSize = 22, alignment = TextAnchor.UpperCenter };
+            body.normal.textColor = new Color(0.88f, 0.86f, 0.82f, a);
+            float pw = Mathf.Min(900, w - 80);
+            GUI.Label(new Rect(w / 2 - pw / 2, h * 0.16f, pw, 50), run.Daily ? "RETO DEL DÍA" : $"NOCHE {run.Night}", head);
+            GUI.Label(new Rect(w / 2 - pw / 2, h * 0.16f + 70, pw, h * 0.55f), EscapePuzzles.StoryText(run), body);
+
+            if (t < 1.5f) return;
+            bool touch = GameInput.Instance != null && GameInput.Instance.TouchMode;
+            var hint = new GUIStyle(body) { fontSize = 18 };
+            hint.normal.textColor = new Color(1f, 1f, 1f, 0.45f + 0.35f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 2f)));
+            GUI.Label(new Rect(0, h - 90, w, 30), touch ? "Toca para empezar" : "Presiona E, Enter o haz clic para empezar", hint);
+            var e = Event.current;
+            bool go = e.type == EventType.MouseDown ||
+                      (e.type == EventType.KeyDown && (e.keyCode == KeyCode.E || e.keyCode == KeyCode.Return || e.keyCode == KeyCode.Space || e.keyCode == KeyCode.KeypadEnter));
+            if (go)
+            {
+                e.Use();
+                CloseOverlay();
+            }
         }
 
         // ---------- Lista de cerraduras ----------
@@ -116,7 +177,7 @@ namespace Sotano6.Escape
             if (!run.IntroRead)
             {
                 Fill(new Rect(x, y, bw, 36), new Color(0f, 0f, 0f, 0.45f));
-                GUI.Label(new Rect(x + 10, y + 7, bw - 20, 26), "Lee la nota que está en el piso", _hudBox);
+                GUI.Label(new Rect(x + 10, y + 7, bw - 20, 26), "Lee la nota que flota enfrente de ti", _hudBox);
                 return;
             }
 
@@ -287,7 +348,7 @@ namespace Sotano6.Escape
             var pl = gm.Player;
             if (pl != null)
             {
-                var pp = pl.transform.position;
+                var pp = pl.transform.position - area.Origin;
                 float px = ox + pp.x / FloorBuilder.CellSize * cp, py = oy + (area.Height - pp.z / FloorBuilder.CellSize) * cp;
                 float pulse = 9f + Mathf.Sin(Time.unscaledTime * 6f) * 2f;
                 Fill(new Rect(px - pulse / 2, py - pulse / 2, pulse, pulse), new Color(0.9f, 0.05f, 0.05f));

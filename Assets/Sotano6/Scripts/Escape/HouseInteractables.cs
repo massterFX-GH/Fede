@@ -79,6 +79,8 @@ namespace Sotano6.Escape
             {
                 if (c == null) continue;
                 var d = c.transform.position - center;
+                // Solo un payaso de este piso (no el que pasa justo arriba o abajo).
+                if (Mathf.Abs(d.y) > 2f) continue;
                 d.y = 0f;
                 if (d.sqrMagnitude < 1.8f * 1.8f)
                 {

@@ -81,7 +81,10 @@ namespace Sotano6.Escape
             foreach (var link in area.Links)
             {
                 taken.Add((link.Cell, link.Side));
-                BuildLink(link, root);
+                // Escaleras, escotillas y túnel de verdad: solo un hueco en el muro; el paso se arma aparte.
+                var module = LinkModule.For(link);
+                if (module != null) BuildWalkableLink(link, module, root, scenario);
+                else BuildLink(link, root);
             }
             if (area.HasFrontDoor)
             {

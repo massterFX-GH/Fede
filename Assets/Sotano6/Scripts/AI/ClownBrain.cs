@@ -66,6 +66,16 @@ namespace Sotano6.AI
         void OnEnable() => NoiseSystem.OnNoise += HandleNoise;
         void OnDisable() => NoiseSystem.OnNoise -= HandleNoise;
 
+        /// <summary>Modo escape y el jugador está en otra zona (o el payaso va por una escalera).</summary>
+        bool ElsewhereInHouse
+        {
+            get
+            {
+                var gm = GameManager.Instance;
+                return gm != null && gm.EscapeActive && !string.IsNullOrEmpty(AreaId) && !SameAreaAsPlayer;
+            }
+        }
+
         float SpeedMul => GameManager.Instance != null && GameManager.Instance.Power != null && GameManager.Instance.Power.Blackout ? 1.15f : 1f;
 
         void Update()
@@ -77,13 +87,22 @@ namespace Sotano6.AI
                 return;
             }
 
+            // Tiempo detenido (leyendo la primera nota): nadie se mueve ni atrapa.
+            if (gm.EscapeTimeStopped)
+            {
+                _waitUntil += Time.deltaTime;
+                if (_feet != null && _feet.isPlaying) _feet.Pause();
+                return;
+            }
+
             if (Current == State.Waiting)
             {
                 if (Time.time >= _waitUntil) StartPatrol();
                 return;
             }
 
-            bool sees = CanSeePlayer();
+            // En la casa armada solo ve al jugador si están en la misma zona (no a través de losas ni escaleras).
+            bool sees = !ElsewhereInHouse && !Crossing && CanSeePlayer();
             // Mientras se mete a su rincón va sigiloso: solo se lanza si estás cerca (TickStalk lo revisa).
             if (sees && Current == State.Stalk && !_stalkArrived) sees = false;
             TickSeenTimer(sees);
@@ -139,19 +158,20 @@ namespace Sotano6.AI
         void StartPatrol()
         {
             SetState(State.Patrol);
-            PathTo(FloorBuilder.CellCenter(GridPath.RandomCell(_layout)));
+            PathTo(Center(GridPath.RandomCell(_layout)));
         }
 
         void TickPatrol()
         {
             if (TryStartStalk()) return;
             if (TryRoam()) return;
-            if (FollowPath(profile.patrolSpeed)) PathTo(FloorBuilder.CellCenter(GridPath.RandomCell(_layout)));
+            if (FollowPath(profile.patrolSpeed)) PathTo(Center(GridPath.RandomCell(_layout)));
         }
 
         /// <summary>Oyó o le avisaron de algo: va a mirar.</summary>
         public void Investigate(Vector3 point)
         {
+            if (ElsewhereInHouse) return;
             if (Current == State.Chase || Current == State.GoToHiding || Current == State.CheckLocker || Current == State.Waiting) return;
             SetState(State.Suspicious);
             PathTo(point);
@@ -162,9 +182,10 @@ namespace Sotano6.AI
         /// </summary>
         public void Flank(Vector3 playerPos, Vector3 chaserPos)
         {
+            if (ElsewhereInHouse) return;
             if (Current == State.Chase || Current == State.GoToHiding || Current == State.CheckLocker || Current == State.Waiting) return;
-            var pc = FloorBuilder.WorldToCell(playerPos);
-            var fromChaser = _layout.DistanceMap(FloorBuilder.WorldToCell(chaserPos));
+            var pc = Cell(playerPos);
+            var fromChaser = _layout.DistanceMap(Cell(chaserPos));
             var best = pc;
             int bestScore = int.MinValue;
             for (int dx = -2; dx <= 2; dx++)
@@ -176,7 +197,7 @@ namespace Sotano6.AI
                     if (score > bestScore) { bestScore = score; best = c; }
                 }
             SetState(State.Suspicious);
-            PathTo(FloorBuilder.CellCenter(best));
+            PathTo(Center(best));
         }
 
         /// <summary>El director lo saca de una persecución para dar un respiro.</summary>
@@ -214,15 +235,15 @@ namespace Sotano6.AI
 
         void NextSearchHop()
         {
-            var c = FloorBuilder.WorldToCell(_lastKnown);
+            var c = Cell(_lastKnown);
             for (int i = 0; i < 6; i++)
             {
                 var candidate = c + new Vector2Int(Random.Range(-2, 3), Random.Range(-2, 3));
                 if (!_layout.InBounds(candidate)) continue;
-                PathTo(FloorBuilder.CellCenter(candidate));
+                PathTo(Center(candidate));
                 return;
             }
-            PathTo(FloorBuilder.CellCenter(c));
+            PathTo(Center(c));
         }
 
         void TickSearch()
@@ -270,7 +291,7 @@ namespace Sotano6.AI
             {
                 // Lo perdió: busca donde cree que fue, no donde lo vio.
                 var predicted = _lastKnown + Vector3.ClampMagnitude(_playerVel, 6f) * profile.predictionSeconds;
-                var cell = FloorBuilder.WorldToCell(predicted);
+                var cell = Cell(predicted);
                 if (!_layout.InBounds(cell)) predicted = _lastKnown;
                 StartSearch(predicted);
                 return;
@@ -289,7 +310,7 @@ namespace Sotano6.AI
             if (_repathTimer <= 0f)
             {
                 var aim = _lastKnown + Vector3.ClampMagnitude(_playerVel, 6f) * Mathf.Min(_stateTimer, profile.predictionSeconds);
-                if (!_layout.InBounds(FloorBuilder.WorldToCell(aim))) aim = _lastKnown;
+                if (!_layout.InBounds(Cell(aim))) aim = _lastKnown;
                 PathTo(aim);
                 _repathTimer = 0.4f;
             }
@@ -299,6 +320,7 @@ namespace Sotano6.AI
         /// <summary>Vio al jugador meterse en el escondite: va a sacarlo.</summary>
         public void GoCheckHidingSpot(HidingSpot spot)
         {
+            if (ElsewhereInHouse) return;
             _spotTarget = spot;
             SetState(State.GoToHiding);
             PathTo(spot.viewPoint.position + spot.viewPoint.forward * 0.8f);
@@ -398,14 +420,14 @@ namespace Sotano6.AI
 
         void TeleportNearPlayer()
         {
-            var pc = FloorBuilder.WorldToCell(_player.transform.position);
+            var pc = Cell(_player.transform.position);
             for (int i = 0; i < 12; i++)
             {
                 var c = pc + new Vector2Int(Random.Range(-5, 6), Random.Range(-5, 6));
                 if (!_layout.InBounds(c)) continue;
                 int manhattan = Mathf.Abs(c.x - pc.x) + Mathf.Abs(c.y - pc.y);
                 if (manhattan < 3) continue;
-                var pos = FloorBuilder.CellCenter(c);
+                var pos = Center(c);
                 if (PlayerCouldSee(pos + Vector3.up * 1.5f)) continue;
                 transform.position = pos;
                 HorrorAudio.PlayOn(_voice, HorrorAudio.Clip.Laugh, 0.7f);
@@ -457,8 +479,8 @@ namespace Sotano6.AI
         void HandleNoise(Vector3 pos, float radius, object source)
         {
             if (_layout == null) return;
-            // Otra zona de la casa (otra altura): desde ahí no se oye directo; de eso se encarga el GameManager.
-            if (Mathf.Abs(pos.y - transform.position.y) > 20f) return;
+            // Otra zona de la casa: desde ahí no se oye directo; de eso se encarga el GameManager.
+            if (ElsewhereInHouse || Mathf.Abs(pos.y - transform.position.y) > 20f) return;
             if (Flat(pos - transform.position).magnitude > radius * profile.hearingMul) return;
             // Un jadeo dentro de un casillero delata el escondite.
             if (source is HidingSpot spot)
@@ -495,6 +517,7 @@ namespace Sotano6.AI
         void TryCatch()
         {
             if (_player.IsHidden) return;
+            if (ElsewhereInHouse && !Crossing) return;
             var d = _player.transform.position - transform.position;
             if (Mathf.Abs(d.y) < 1.5f && Flat(d).magnitude < profile.catchDistance * profile.scale)
                 Catch();
@@ -503,7 +526,8 @@ namespace Sotano6.AI
         void TickFootsteps()
         {
             bool stalkWalk = Current == State.Stalk && !_stalkArrived;
-            bool moving = Current == State.Chase || Current == State.Patrol || Current == State.Search || Current == State.Suspicious || stalkWalk;
+            bool moving = Current == State.Chase || Current == State.Patrol || Current == State.Search || Current == State.Suspicious || stalkWalk ||
+                          Current == State.Travel;
             bool chase = Current == State.Chase && _fastChase;
 
             // Tararea, cascabeles o risa lejana de vez en cuando mientras patrulla: se le oye antes de verlo.
@@ -547,7 +571,7 @@ namespace Sotano6.AI
         {
             _target = worldTarget;
             _pathIndex = 0;
-            if (!GridPath.Find(_layout, FloorBuilder.WorldToCell(transform.position), FloorBuilder.WorldToCell(worldTarget), _path))
+            if (!GridPath.Find(_layout, Cell(transform.position), Cell(worldTarget), _path))
                 _path.Clear();
         }
 
@@ -557,7 +581,7 @@ namespace Sotano6.AI
             Vector3 waypoint;
             bool last = _pathIndex >= _path.Count - 1;
             if (_path.Count == 0 || _pathIndex >= _path.Count) waypoint = _target;
-            else waypoint = last ? _target : FloorBuilder.CellCenter(_path[_pathIndex]);
+            else waypoint = last ? _target : Center(_path[_pathIndex]);
 
             var to = Flat(waypoint - transform.position);
             if (to.magnitude < 0.35f)

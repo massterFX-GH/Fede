@@ -227,6 +227,20 @@ namespace Sotano6.Escape
             return string.Join("   ·   ", parts);
         }
 
+        /// <summary>Lo que se lee en la pantalla negra antes de despertar.</summary>
+        public static string StoryText(EscapeRun run)
+        {
+            var clown = AI.ClownProfile.Get(run.ClownId);
+            string name = clown != null ? clown.displayName : "un payaso";
+            string who = run.Character != null ? run.Character.Name : "Fede";
+            return $"La grabación terminó tarde y todos se quedaron a dormir en la casa de Fede.\n\n" +
+                   $"{who} despierta a mitad de la noche. La casa está en silencio, las luces parpadean " +
+                   "y las puertas están cerradas por dentro… pero no fue nadie del grupo.\n\n" +
+                   $"Alguien dejó entrar a {name}. Anda caminando por la casa, de piso en piso, buscándote.\n\n" +
+                   "No hay señal. Nadie va a venir. Tienes que salir tú solo antes de que te encuentre.\n\n" +
+                   "Junto a ti flota una nota. Léela.";
+        }
+
         public static string IntroText(EscapeRun run)
         {
             var sb = new System.Text.StringBuilder();
@@ -280,19 +294,28 @@ namespace Sotano6.Escape
         {
             var go = new GameObject(c.Intro ? "Nota de instrucciones" : "Papel con número");
             go.transform.SetParent(root, false);
-            go.transform.localPosition = c.Position;
+            go.transform.localPosition = c.Position + (c.Intro ? Vector3.up * 1.15f : Vector3.zero);
             go.transform.rotation = Quaternion.Euler(0f, (c.Id.GetHashCode() & 255) * 1.4f, 0f);
+            // La nota del inicio flota de pie (como una hoja colgando en el aire), no tirada en el piso.
+            var tilt = new GameObject("Hoja").transform;
+            tilt.SetParent(go.transform, false);
+            if (c.Intro)
+            {
+                tilt.localRotation = Quaternion.Euler(-75f, 0f, 0f);
+                tilt.localScale = Vector3.one * 1.6f;
+            }
             var paper = Placeholder.Mat(c.Intro ? "clue_intro" : "clue_paper", new Color(0.92f, 0.88f, 0.76f), new Color(0.35f, 0.32f, 0.25f), 0.1f);
-            Placeholder.Box("Papel", go.transform, new Vector3(0f, 0.01f, 0f), new Vector3(0.3f, 0.01f, 0.22f), paper, collider: false);
+            Placeholder.Box("Papel", tilt, new Vector3(0f, 0.01f, 0f), new Vector3(0.3f, 0.01f, 0.22f), paper, collider: false);
             var ink = Placeholder.Mat("clue_ink", new Color(0.5f, 0.05f, 0.05f));
-            Placeholder.Box("Letras", go.transform, new Vector3(0f, 0.017f, 0.02f), new Vector3(0.2f, 0.003f, 0.06f), ink, collider: false);
+            Placeholder.Box("Letras", tilt, new Vector3(0f, 0.017f, 0.02f), new Vector3(0.2f, 0.003f, 0.06f), ink, collider: false);
+            if (c.Intro) Placeholder.Box("Letras", tilt, new Vector3(0f, 0.017f, -0.05f), new Vector3(0.22f, 0.003f, 0.05f), ink, collider: false);
 
             var l = new GameObject("Brillo").AddComponent<Light>();
             l.transform.SetParent(go.transform, false);
             l.transform.localPosition = new Vector3(0f, 0.35f, 0f);
             l.type = LightType.Point;
-            l.range = 1.4f;
-            l.intensity = 0.7f;
+            l.range = c.Intro ? 2.4f : 1.4f;
+            l.intensity = c.Intro ? 1.4f : 0.7f;
             l.color = new Color(1f, 0.95f, 0.8f);
 
             var col = go.AddComponent<SphereCollider>();
@@ -342,6 +365,13 @@ namespace Sotano6.Escape
 
         void Update()
         {
+            if (State != null && State.Intro)
+            {
+                // La nota de instrucciones flota a media altura y gira despacio, brillando.
+                transform.position = _base + Vector3.up * (Mathf.Sin(Time.time * 1.3f) * 0.06f);
+                transform.Rotate(0f, 35f * Time.deltaTime, 0f, Space.World);
+                return;
+            }
             // Se mueve un poquito, como si le diera aire: así se nota que se puede tomar.
             transform.position = _base + Vector3.up * (0.01f + Mathf.Abs(Mathf.Sin(Time.time * 1.7f)) * 0.015f);
         }
@@ -355,8 +385,9 @@ namespace Sotano6.Escape
             HorrorAudio.Play2D("sfx_recoger_objeto", 0.5f);
             if (State.Intro)
             {
+                // La primera vez el tiempo sigue detenido mientras la lees; después ya no.
+                EscapeUI.OpenIntroNote(false, first: !gm.Escape.IntroRead);
                 gm.Escape.IntroRead = true;
-                EscapeUI.OpenIntroNote(false);
                 return;
             }
             GameUI.OpenNote(EscapePuzzles.DigitText(State));

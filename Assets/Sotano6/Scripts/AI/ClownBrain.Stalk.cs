@@ -167,8 +167,8 @@ namespace Sotano6.AI
         bool FindStalkSpot(out Vector3 spot)
         {
             spot = Vector3.zero;
-            var playerCell = FloorBuilder.WorldToCell(_player.transform.position);
-            var myCell = FloorBuilder.WorldToCell(transform.position);
+            var playerCell = Cell(_player.transform.position);
+            var myCell = Cell(transform.position);
             if (!_layout.InBounds(playerCell) || !_layout.InBounds(myCell)) return false;
             var fromPlayer = _layout.DistanceMap(playerCell);
             var fromMe = _layout.DistanceMap(myCell);
@@ -185,7 +185,7 @@ namespace Sotano6.AI
                 var cell = new Vector2Int(x, y);
 
                 // Rincón dentro de la celda: la esquina libre desde donde mejor se le ve.
-                var center = FloorBuilder.CellCenter(cell);
+                var center = Center(cell);
                 Vector3 bestCorner = center;
                 bool cornerSeen = false;
                 for (int k = 0; k < 4; k++)

@@ -33,6 +33,18 @@ namespace Sotano6.AI
         float _roamTimer = -1f;
         float _crossRetryAt;
         float _crossWaited;
+        /// <summary>Esquina (0,0) de su zona en el mundo: la casa está armada en su lugar real.</summary>
+        Vector3 _origin;
+        /// <summary>Va subiendo o bajando una escalera (o cruzando el túnel), punto por punto.</summary>
+        Vector3[] _crossPath;
+        int _crossIndex;
+        string _crossTo;
+
+        Vector3 Center(Vector2Int c) => FloorBuilder.CellCenter(c) + _origin;
+        Vector2Int Cell(Vector3 world) => FloorBuilder.WorldToCell(world - _origin);
+
+        /// <summary>Va por una escalera o un túnel entre dos zonas.</summary>
+        public bool Crossing => _crossPath != null;
 
         /// <summary>Va con prisa (te persigue o te oyó), no solo dando una vuelta.</summary>
         public bool TravelHurry => _travelHurry;
@@ -41,14 +53,26 @@ namespace Sotano6.AI
         /// <summary>Hacia qué zona va (o null).</summary>
         public string TravelTarget => Current == State.Travel ? _travelTo : null;
 
-        /// <summary>El jugador está en su misma zona (misma altura).</summary>
-        public bool SameAreaAsPlayer => _player != null && Mathf.Abs(_player.transform.position.y - transform.position.y) < 20f;
+        /// <summary>El jugador está en su misma zona.</summary>
+        public bool SameAreaAsPlayer
+        {
+            get
+            {
+                if (_player == null) return false;
+                var gm = GameManager.Instance;
+                if (gm != null && gm.EscapeActive && !string.IsNullOrEmpty(AreaId))
+                    return !Crossing && gm.EscapeArea != null && gm.EscapeArea.Id == AreaId;
+                return Mathf.Abs(_player.transform.position.y - transform.position.y) < 20f;
+            }
+        }
 
         public void SetArea(string areaId, BuiltFloor floor)
         {
             AreaId = areaId;
             HomeFloor = floor;
             if (floor != null) _layout = floor.Layout;
+            _origin = floor != null && floor.Root != null ? floor.Root.transform.position : Vector3.zero;
+            _crossPath = null;
             _path.Clear();
             _pathIndex = 0;
         }
@@ -92,16 +116,62 @@ namespace Sotano6.AI
             _travelInvestigate = investigate ?? Vector3.zero;
             _travelHurry = hurry;
             SetState(State.Travel);
+            _stateTimer = 0f;
+            _crossWaited = 0f;
+            _crossPath = null;
             PathTo(LinkStandPoint(link));
         }
 
-        static Vector3 LinkStandPoint(AreaLink link) =>
-            FloorBuilder.CellCenter(link.Cell) + DirUtil.Forward(link.Side) * (FloorBuilder.CellSize / 2f - 0.9f);
+        Vector3 LinkStandPoint(AreaLink link)
+        {
+            // Escalera de verdad: el primer punto de su camino, ya dentro de la zona.
+            var m = LinkModule.For(link);
+            if (m != null && m.Path != null && m.Path.Length > 0) return m.PathFrom(link)[0];
+            return Center(link.Cell) + DirUtil.Forward(link.Side) * (FloorBuilder.CellSize / 2f - 0.9f);
+        }
+
+        /// <summary>El GameManager le da el camino de la escalera; al terminar de recorrerlo llega a la otra zona.</summary>
+        public void BeginCross(Vector3[] path, string toArea)
+        {
+            _crossPath = path;
+            _crossIndex = 1;
+            _crossTo = toArea;
+        }
+
+        /// <summary>Avanza por la escalera, subiendo o bajando de verdad. Devuelve true al llegar al final.</summary>
+        bool StepCross(float speed)
+        {
+            while (_crossIndex < _crossPath.Length)
+            {
+                var to = _crossPath[_crossIndex] - transform.position;
+                if (to.magnitude < 0.05f) { _crossIndex++; continue; }
+                var flat = new Vector3(to.x, 0f, to.z);
+                if (flat.sqrMagnitude > 0.0001f)
+                    transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(flat), profile.turnSpeed * Time.deltaTime);
+                // En la rampa avanza lo mismo en el plano: sube o baja a la par.
+                float stepLen = speed * Time.deltaTime;
+                float flatLen = flat.magnitude;
+                if (flatLen < 0.01f || stepLen >= flatLen) transform.position = _crossPath[_crossIndex];
+                else transform.position += to * (stepLen / flatLen);
+                return false;
+            }
+            return true;
+        }
 
         void TickTravel()
         {
             _stateTimer += Time.deltaTime;
             float speed = _travelHurry ? profile.investigateSpeed : profile.patrolSpeed;
+            if (_crossPath != null)
+            {
+                if (StepCross(speed))
+                {
+                    _crossPath = null;
+                    var gm2 = GameManager.Instance;
+                    if (gm2 != null) gm2.EscapeClownFinishCross(this, _crossTo);
+                }
+                return;
+            }
             if (FollowPath(speed) || _stateTimer > 60f)
             {
                 if (Time.time < _crossRetryAt) return;

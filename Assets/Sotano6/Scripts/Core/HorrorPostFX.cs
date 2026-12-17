@@ -189,6 +189,8 @@ namespace Sotano6.Core
                 {
                     if (c == null) continue;
                     float d = Vector3.Distance(c.transform.position, p);
+                    // En otra zona de la casa (arriba, abajo) se siente menos: hay una losa de por medio.
+                    if (gm.EscapeActive && !c.SameAreaAsPlayer) d += 8f;
                     float t = 1f - Mathf.Clamp01(d / dangerDistance);
                     if (c.Current == ClownBrain.State.Chase) t = Mathf.Max(t, 0.6f);
                     // Uno que acecha quieto apenas se siente (un latido suave), para no delatarlo.

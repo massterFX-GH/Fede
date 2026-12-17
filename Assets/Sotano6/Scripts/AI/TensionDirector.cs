@@ -27,6 +27,7 @@ namespace Sotano6.AI
         void Update()
         {
             var gm = GameManager.Instance;
+            if (gm != null && gm.EscapeTimeStopped) return;
             if (gm == null || gm.State != GameManager.GameState.Playing || gm.Floor == null) return;
 
             bool anyChasing = false, anyBusy = false;
@@ -54,7 +55,8 @@ namespace Sotano6.AI
                 // Respiro: un ruido lejos distrae a los payasos que persiguen.
                 _chase = 0f;
                 var layout = gm.Floor.Layout;
-                var far = FloorBuilder.CellCenter(GridPath.RandomCell(layout));
+                // La casa está armada en su lugar real: las celdas se cuentan desde la esquina de la zona.
+                var far = FloorBuilder.CellCenter(GridPath.RandomCell(layout)) + gm.Floor.Root.transform.position;
                 foreach (var c in gm.Clowns)
                     if (c != null && c.Current == ClownBrain.State.Chase && !c.CanSeeNow)
                         c.ForceInvestigate(far);
@@ -83,10 +85,11 @@ namespace Sotano6.AI
 
             // No va directo al jugador: a una celda cercana, para que se oiga venir.
             var layout = gm.Floor.Layout;
-            var cell = FloorBuilder.WorldToCell(p) + new Vector2Int(Random.Range(-2, 3), Random.Range(-2, 3));
+            var origin = gm.Floor.Root.transform.position;
+            var cell = FloorBuilder.WorldToCell(p - origin) + new Vector2Int(Random.Range(-2, 3), Random.Range(-2, 3));
             cell.x = Mathf.Clamp(cell.x, 0, layout.Width - 1);
             cell.y = Mathf.Clamp(cell.y, 0, layout.Height - 1);
-            nearest.Investigate(FloorBuilder.CellCenter(cell));
+            nearest.Investigate(FloorBuilder.CellCenter(cell) + origin);
         }
     }
 }

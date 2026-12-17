@@ -314,7 +314,7 @@ namespace Sotano6.Escape
                 .Door('K', 'L')
                 .Door('K', 'D', DoorKind.Arch)
                 .Door('D', 'S', DoorKind.Open)
-                .AddLink("escalera_sala", 6, 3, Dir.E, Upper, "escalera_alta", "Subir por la escalera flotante", LinkStyle.FloatingStairs)
+                .AddLink("escalera_sala", 6, 4, Dir.E, Upper, "escalera_alta", "Subir por la escalera flotante", LinkStyle.FloatingStairs)
                 .AddLink("cancel_terraza", 6, 4, Dir.N, Yard, "cancel_jardin", "Salir a la terraza", LinkStyle.GlassDoor)
                 .AddLink("escotilla_servicio", 6, 0, Dir.E, Basement, "escotilla_cimientos", "Bajar por la escotilla", LinkStyle.HatchDown);
             _areas[baja.Id] = baja;
@@ -404,7 +404,7 @@ namespace Sotano6.Escape
                 .Room('T', "Terraza", RoomType.Terrace, wakeUp: true)
                 .Door('T', 'J', DoorKind.Open)
                 .AddLink("cancel_jardin", 1, 0, Dir.S, Ground, "cancel_terraza", "Entrar a la sala", LinkStyle.GlassDoor)
-                .AddLink("caseta", 5, 3, Dir.N, Basement, "bunker_escalera", "Entrar a la caseta azul", LinkStyle.ShedDoor);
+                .AddLink("caseta", 5, 0, Dir.S, Basement, "bunker_escalera", "Entrar a la caseta azul", LinkStyle.ShedDoor);
             _areas[patio.Id] = patio;
 
             // Debajo de la casa: C cámara entre los cimientos (velas, ouija), W cuarto de "VOLVEREMOS" con el muro
@@ -435,7 +435,7 @@ namespace Sotano6.Escape
                 .Door('W', 'Q')
                 .Door('W', 'T', DoorKind.Arch)
                 .Door('T', 'U')
-                .AddLink("escotilla_cimientos", 0, 2, Dir.N, Ground, "escotilla_servicio", "Subir por la escotilla", LinkStyle.HatchUp)
+                .AddLink("escotilla_cimientos", 4, 1, Dir.E, Ground, "escotilla_servicio", "Subir por la escotilla", LinkStyle.HatchUp)
                 .AddLink("bunker_escalera", 4, 0, Dir.S, Yard, "caseta", "Subir a la caseta del jardín", LinkStyle.HatchUp);
             // La entrada a los backrooms ya no es el elevador: es una puerta de gis que cambia de lugar cada noche (HouseMap.Run.cs).
             _areas[sotano.Id] = sotano;
