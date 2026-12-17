@@ -391,7 +391,8 @@ namespace Sotano6.Escape
         {
             var go = new GameObject("Objeto: " + it.Name);
             go.transform.SetParent(root, false);
-            go.transform.position = it.Position;
+            // Posición dentro de la zona: así sirve igual al armar la zona que con la zona ya puesta en su altura.
+            go.transform.localPosition = it.Position;
             var glow = Placeholder.Mat("item_" + it.Id, it.Color, it.Color * 1.6f, 0.8f);
             if (it.Id.StartsWith("llave"))
             {

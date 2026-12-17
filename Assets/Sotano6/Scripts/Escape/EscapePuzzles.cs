@@ -280,7 +280,7 @@ namespace Sotano6.Escape
         {
             var go = new GameObject(c.Intro ? "Nota de instrucciones" : "Papel con número");
             go.transform.SetParent(root, false);
-            go.transform.position = c.Position;
+            go.transform.localPosition = c.Position;
             go.transform.rotation = Quaternion.Euler(0f, (c.Id.GetHashCode() & 255) * 1.4f, 0f);
             var paper = Placeholder.Mat(c.Intro ? "clue_intro" : "clue_paper", new Color(0.92f, 0.88f, 0.76f), new Color(0.35f, 0.32f, 0.25f), 0.1f);
             Placeholder.Box("Papel", go.transform, new Vector3(0f, 0.01f, 0f), new Vector3(0.3f, 0.01f, 0.22f), paper, collider: false);
@@ -306,7 +306,7 @@ namespace Sotano6.Escape
         {
             var go = new GameObject(s.Name);
             go.transform.SetParent(root, false);
-            go.transform.position = s.Position;
+            go.transform.localPosition = s.Position;
             var body = Placeholder.Mat("station_body", new Color(0.22f, 0.2f, 0.18f), smoothness: 0.4f);
             var glow = Placeholder.Mat("station_" + s.PartName, s.Color, s.Color * 1.5f, 0.6f);
             Placeholder.Box("Pedestal", go.transform, new Vector3(0f, 0.5f, 0f), new Vector3(0.6f, 1f, 0.45f), body);

@@ -41,7 +41,9 @@ namespace Sotano6.AI
             _chase = anyChasing ? _chase + Time.deltaTime : 0f;
             _calm = anyBusy ? 0f : _calm + Time.deltaTime;
 
-            if (_calm > maxCalmSeconds)
+            // En la casa completa el sigilo tiene que rendir: se tarda más en mandar al payaso.
+            float calmLimit = gm.EscapeActive ? maxCalmSeconds * 2f : maxCalmSeconds;
+            if (_calm > calmLimit)
             {
                 _calm = 0f;
                 SendNearestClownNearPlayer(gm);
@@ -71,6 +73,13 @@ namespace Sotano6.AI
                 if (d < best) { best = d; nearest = c; }
             }
             if (nearest == null) return;
+
+            // Casa completa: si está en otra zona, solo se viene a la tuya a dar una vuelta (tarda en llegar).
+            if (gm.EscapeActive && !nearest.SameAreaAsPlayer)
+            {
+                if (!nearest.Traveling && gm.EscapeArea != null) nearest.TravelTo(gm.EscapeArea.Id, null, false);
+                return;
+            }
 
             // No va directo al jugador: a una celda cercana, para que se oiga venir.
             var layout = gm.Floor.Layout;

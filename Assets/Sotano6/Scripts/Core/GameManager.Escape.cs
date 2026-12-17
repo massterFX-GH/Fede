@@ -11,8 +11,10 @@ namespace Sotano6.Core
 {
     /// <summary>
     /// Modo escape: despiertas en un cuarto de la casa de Fede y tienes que salir antes de que el payaso
-    /// de la noche te atrape 3 veces. Solo hay una zona de la casa armada a la vez (planta baja, alta o patio);
-    /// el payaso puede estar en otra zona, seguirte por la escalera o llegar cuando haces mucho ruido.
+    /// de la noche te atrape. Toda la casa está armada a la vez (cada zona a su altura, ver
+    /// <see cref="EscapeAreaHeight"/>): el payaso la recorre de verdad por escaleras y escotillas, te sigue
+    /// si te ve irte y baja o sube a buscarte si haces mucho ruido. Los backrooms (detrás de la puerta de gis)
+    /// tienen su propio payaso.
     /// Va en un archivo aparte para no tocar el GameManager principal.
     /// </summary>
     public partial class GameManager
@@ -20,12 +22,9 @@ namespace Sotano6.Core
         EscapeRun _escapeRun;
         BuiltFloor _escapeFloor;
         HouseArea _escapeArea;
-        string _escapeClownArea;
-        float _escapeClownTimer;
-        float _escapeFollowAt = -1f;
-        AreaLink _escapeFollowLink;
-        string _escapeFollowArea;
-        bool _escapeComeNext;
+        readonly Dictionary<string, BuiltFloor> _house = new Dictionary<string, BuiltFloor>();
+        float _escapeUpstairsTimer;
+        bool _escapeSawBackrooms;
         bool _escapeBusy;
 
         const string EscapeLastClownKey = "sotano6_last_clown";
@@ -83,6 +82,8 @@ namespace Sotano6.Core
             if (!daily) PlayerPrefs.SetString(EscapeLastClownKey, run.ClownId);
             PlayerPrefs.Save();
             _escapeRun = run;
+            // La puerta de gis cambia de pared y los backrooms se generan al azar cada noche.
+            HouseArea.SetupRun(seed);
 
             EscapePickWake(rng, null, '\0', out var area, out var cell, out var roomName);
             float wakeYaw = (float)rng.NextDouble() * 360f;
@@ -90,19 +91,18 @@ namespace Sotano6.Core
             var introPos = FloorBuilder.CellCenter(cell) + Quaternion.Euler(0f, wakeYaw, 0f) * Vector3.forward * 1.6f + Vector3.up * 0.02f;
             EscapePuzzles.Setup(run, rng, area, introPos);
 
-            // El payaso empieza en otra zona o lejos de ti.
-            _escapeClownArea = rng.NextDouble() < 0.5 ? area.Id : EscapeOtherArea(area.Id, rng);
-            _escapeClownTimer = 45f;
-            _escapeFollowAt = -1f;
-            _escapeComeNext = false;
             _escapeBusy = false;
+            _escapeSawBackrooms = false;
+            _escapeUpstairsTimer = 10f;
 
             Characters.Apply(_player, character);
             // La linterna empieza a medias.
             _player.AddBattery(-1f);
             _player.AddBattery(0.65f);
 
-            EscapeBuild(area, FloorBuilder.CellCenter(cell) + Vector3.up * 0.05f, wakeYaw, 12f);
+            EscapeBuildHouse();
+            EscapeEnterArea(area, FloorBuilder.CellCenter(cell) + Vector3.up * 0.05f, wakeYaw);
+            EscapeSpawnClowns(rng, area);
             // Mira un poco hacia abajo para ver la nota en el piso.
             _player.SetPitch(30f);
             State = GameState.Playing;
@@ -152,23 +152,67 @@ namespace Sotano6.Core
             return list.Count == 0 ? id : list[rng.Next(list.Count)];
         }
 
-        // ---------- Armar una zona ----------
+        // ---------- La casa completa ----------
 
-        void EscapeBuild(HouseArea area, Vector3 playerPos, float yaw, float clownGrace)
+        /// <summary>
+        /// Altura de cada zona. Todas están armadas a la vez, una arriba de otra y muy separadas (la niebla y
+        /// el techo las ocultan); solo la zona del jugador está encendida. Las distancias en el plano no cambian.
+        /// </summary>
+        public static float EscapeAreaHeight(string id)
         {
-            // Antes de borrar la zona, la cámara no puede quedarse dentro (por ejemplo, en un escondite).
-            _player.EnsureCamera();
-            if (_floor != null) Destroy(_floor.Root);
+            switch (id)
+            {
+                case HouseArea.Basement: return -60f;
+                case HouseArea.Upper: return 60f;
+                case HouseArea.Roof: return 120f;
+                case HouseArea.Yard: return 180f;
+                case HouseArea.Backrooms: return -120f;
+                case HouseArea.Pools: return -180f;
+                default: return 0f;
+            }
+        }
+
+        static Vector3 AreaUp(string id) => Vector3.up * EscapeAreaHeight(id);
+
+        /// <summary>Los backrooms y la alberca: otro nivel, con su propio payaso.</summary>
+        static bool IsBackroomsArea(string id) => id == HouseArea.Backrooms || id == HouseArea.Pools;
+
+        void EscapeBuildHouse()
+        {
+            if (_floor != null && !_house.ContainsValue(_floor)) Destroy(_floor.Root);
+            EscapeDestroyHouse();
             foreach (var c in _clowns) if (c != null) Destroy(c.gameObject);
             _clowns.Clear();
             if (_apparition != null) Destroy(_apparition);
 
+            foreach (var a in HouseArea.All)
+            {
+                int salt = 0;
+                foreach (char ch in a.Id) salt = salt * 31 + ch;
+                var f = HouseBuilder.Build(a, _escapeRun, unchecked(_escapeRun.Seed + salt));
+                f.Root.transform.position = AreaUp(a.Id);
+                f.Root.SetActive(false);
+                _house[a.Id] = f;
+            }
+        }
+
+        void EscapeDestroyHouse()
+        {
+            foreach (var f in _house.Values)
+                if (f != null && f.Root != null) Destroy(f.Root);
+            _house.Clear();
+        }
+
+        /// <summary>Pone al jugador en una zona: enciende solo esa, su luz y su niebla.</summary>
+        void EscapeEnterArea(HouseArea area, Vector3 localPos, float yaw)
+        {
+            foreach (var kv in _house)
+                if (kv.Value != null && kv.Value.Root != null) kv.Value.Root.SetActive(kv.Key == area.Id);
+            _floor = _house[area.Id];
+            _escapeFloor = _floor;
             _escapeArea = area;
             _escapeRun.Area = area.Id;
-            int areaSalt = 0;
-            foreach (char ch in area.Id) areaSalt = areaSalt * 31 + ch;
-            _floor = HouseBuilder.Build(area, _escapeRun, unchecked(_escapeRun.Seed + areaSalt));
-            _escapeFloor = _floor;
+            FloorBuilder.ApplyAmbienceFor(_floor.Scenario);
 
             HidesThisFloor = 0;
             CarriedBalls = 0;
@@ -176,23 +220,73 @@ namespace Sotano6.Core
             ObjectiveRequired = 0;
             Power.ResetForFloor(0.7f, enabled: false);
 
-            _player.Teleport(playerPos, yaw);
+            // Antes de moverlo, la cámara no puede quedarse en un escondite de otra zona.
+            _player.EnsureCamera();
+            _player.Teleport(localPos + AreaUp(area.Id), yaw);
             _player.EnsureCamera();
             // El susto gira la cámara hacia el payaso; al despertar tiene que volver a mirar al frente.
             _player.Cam.transform.localRotation = Quaternion.identity;
-            if (_escapeClownArea == area.Id)
-                EscapeSpawnClown(EscapeFarCell(FloorBuilder.WorldToCell(playerPos), 4), clownGrace);
             GetComponent<TensionDirector>().ResetForFloor();
         }
 
-        ClownBrain EscapeSpawnClown(Vector2Int cell, float wait)
+        /// <summary>
+        /// El payaso de la noche empieza en otra zona de la casa (nunca en la tuya) y en los backrooms vive otro.
+        /// </summary>
+        void EscapeSpawnClowns(System.Random rng, HouseArea playerArea)
         {
-            var profile = EscapeClownProfile(_escapeRun.ClownId, _escapeRun.NightNumber);
-            var go = profile.Spawn(FloorBuilder.CellCenter(cell), _clownRoot);
+            var houseAreas = new List<string>();
+            foreach (var a in HouseArea.All)
+                if (!IsBackroomsArea(a.Id) && a.Id != playerArea.Id) houseAreas.Add(a.Id);
+            var start = houseAreas.Count > 0 ? houseAreas[rng.Next(houseAreas.Count)] : playerArea.Id;
+            var house = EscapeSpawnClown(_escapeRun.ClownId, start, 12f);
+            foreach (var a in HouseArea.All)
+                if (!IsBackroomsArea(a.Id)) house.Region.Add(a.Id);
+
+            var others = new List<string>(EscapeRun.ClownPool);
+            others.Remove(_escapeRun.ClownId);
+            var otherId = others.Count > 0 ? others[rng.Next(others.Count)] : _escapeRun.ClownId;
+            var back = EscapeSpawnClown(otherId, HouseArea.Backrooms, 0f);
+            back.Region.Add(HouseArea.Backrooms);
+            back.Region.Add(HouseArea.Pools);
+        }
+
+        ClownBrain EscapeSpawnClown(string clownId, string areaId, float wait)
+        {
+            var floor = _house[areaId];
+            var cell = GridPath.RandomCell(floor.Layout);
+            var profile = EscapeClownProfile(clownId, _escapeRun.NightNumber);
+            var go = profile.Spawn(FloorBuilder.CellCenter(cell) + AreaUp(areaId), _clownRoot);
             var brain = go.AddComponent<ClownBrain>();
-            brain.Init(_floor.Layout, _player, profile, wait);
+            brain.Init(floor.Layout, _player, profile, wait);
+            brain.SetArea(areaId, floor);
+            brain.ClownId = clownId;
             _clowns.Add(brain);
             return brain;
+        }
+
+        /// <summary>Al despertar, cada payaso queda lejos: en otra zona de su región o al otro lado de la tuya.</summary>
+        void EscapeScatterClowns(System.Random rng, string playerArea, Vector2Int playerCell)
+        {
+            foreach (var c in _clowns)
+            {
+                if (c == null) continue;
+                // Cada noche es un poco más rápido, ve y oye más lejos.
+                if (!string.IsNullOrEmpty(c.ClownId)) c.profile = EscapeClownProfile(c.ClownId, _escapeRun.NightNumber);
+                var options = new List<string>();
+                foreach (var a in c.Region) if (a != playerArea && _house.ContainsKey(a)) options.Add(a);
+                string target = options.Count > 0 ? options[rng.Next(options.Count)] : playerArea;
+                if (!_house.TryGetValue(target, out var floor)) continue;
+                var cell = target == playerArea ? EscapeFarCell(floor.Layout, playerCell, 4) : GridPath.RandomCell(floor.Layout);
+                c.Relocate(target, floor, FloorBuilder.CellCenter(cell) + AreaUp(target), 10f);
+            }
+        }
+
+        /// <summary>Al salir del modo escape (menú, otro modo) se borran las zonas que quedaron armadas.</summary>
+        void EscapeCleanupAfterLeaving()
+        {
+            foreach (var f in _house.Values)
+                if (f != null && f.Root != null && f != _floor) Destroy(f.Root);
+            _house.Clear();
         }
 
         /// <summary>
@@ -231,9 +325,8 @@ namespace Sotano6.Core
             return p;
         }
 
-        Vector2Int EscapeFarCell(Vector2Int from, int minDistance)
+        static Vector2Int EscapeFarCell(FloorLayout l, Vector2Int from, int minDistance)
         {
-            var l = _floor.Layout;
             if (!l.InBounds(from)) from = Vector2Int.zero;
             var dist = l.DistanceMap(from);
             var far = new List<Vector2Int>();
@@ -245,6 +338,139 @@ namespace Sotano6.Core
                     if (dist[x, y] > dist[best.x, best.y]) best = new Vector2Int(x, y);
                 }
             return far.Count > 0 ? far[Random.Range(0, far.Count)] : best;
+        }
+
+        // ---------- Caminos entre zonas ----------
+
+        /// <summary>Primer paso del camino más corto entre dos zonas (o null si no hay camino).</summary>
+        public AreaLink EscapeNextLink(string from, string to)
+        {
+            if (from == to) return null;
+            var prev = new Dictionary<string, (string, AreaLink)>();
+            var q = new Queue<string>();
+            q.Enqueue(from);
+            prev[from] = (null, null);
+            while (q.Count > 0)
+            {
+                var a = q.Dequeue();
+                if (a == to) break;
+                var area = HouseArea.Get(a);
+                if (area == null) continue;
+                foreach (var l in area.Links)
+                {
+                    if (prev.ContainsKey(l.ToArea) || !_house.ContainsKey(l.ToArea)) continue;
+                    prev[l.ToArea] = (a, l);
+                    q.Enqueue(l.ToArea);
+                }
+            }
+            if (!prev.ContainsKey(to)) return null;
+            var cur = to;
+            AreaLink first = null;
+            while (cur != from)
+            {
+                var (p, l) = prev[cur];
+                first = l;
+                cur = p;
+            }
+            return first;
+        }
+
+        /// <summary>Cuántos pasos hay entre dos zonas (-1 si no hay camino).</summary>
+        int EscapeHops(string from, string to)
+        {
+            int hops = 0;
+            var cur = from;
+            while (cur != to && hops < 8)
+            {
+                var l = EscapeNextLink(cur, to);
+                if (l == null) return -1;
+                cur = l.ToArea;
+                hops++;
+            }
+            return cur == to ? hops : -1;
+        }
+
+        /// <summary>Hacia dónde se va el payaso a dar una vuelta: a veces a tu zona, a veces a otra de su región.</summary>
+        public string EscapePickRoamArea(ClownBrain c)
+        {
+            if (c == null || c.Region.Count == 0) return null;
+            if (!c.Region.Contains(c.AreaId)) foreach (var a in c.Region) return a; // se salió de su región: regresa
+            if (_escapeArea != null && c.Region.Contains(_escapeArea.Id) && _escapeArea.Id != c.AreaId && Random.value < 0.35f)
+                return _escapeArea.Id;
+            // Lo más común: una zona pegada a la suya (sube o baja un piso).
+            var area = HouseArea.Get(c.AreaId);
+            var near = new List<string>();
+            if (area != null)
+                foreach (var l in area.Links)
+                    if (c.Region.Contains(l.ToArea) && !near.Contains(l.ToArea)) near.Add(l.ToArea);
+            if (near.Count > 0 && Random.value < 0.75f) return near[Random.Range(0, near.Count)];
+            var all = new List<string>(c.Region);
+            all.Remove(c.AreaId);
+            return all.Count > 0 ? all[Random.Range(0, all.Count)] : null;
+        }
+
+        /// <summary>
+        /// El payaso cruza un paso. Si llega a tu zona se le oye. Si va sin prisa y tú estás junto a la llegada,
+        /// espera un poco (devuelve false) para no caerte encima de golpe.
+        /// </summary>
+        public bool EscapeClownCrossLink(ClownBrain c, AreaLink link, float waited)
+        {
+            var toArea = HouseArea.Get(link.ToArea);
+            var arrive = toArea != null ? toArea.Link(link.ToLink) : null;
+            if (arrive == null || !_house.TryGetValue(toArea.Id, out var floor))
+            {
+                c.TravelTo(c.AreaId, null, false);
+                return true;
+            }
+            HouseBuilder.LinkArrival(arrive, out var pos, out var yaw);
+            var arrivalWorld = pos + AreaUp(toArea.Id);
+            bool intoYours = _escapeArea != null && toArea.Id == _escapeArea.Id;
+
+            if (intoYours && !c.TravelHurry && waited < 12f &&
+                Vector3.Distance(_player.transform.position, arrivalWorld) < 7f)
+            {
+                if (waited <= 0f)
+                {
+                    HorrorAudio.PlayAt(LinkSound(arrive.Style), arrivalWorld, 0.8f, 30f);
+                    GameUI.Toast(ArrivalHint(arrive.Style));
+                }
+                return false;
+            }
+
+            if (_escapeArea != null && c.AreaId == _escapeArea.Id)
+                HorrorAudio.PlayAt(LinkSound(link.Style), c.transform.position, 0.9f, 30f);
+            c.SetArea(toArea.Id, floor);
+            c.transform.SetPositionAndRotation(arrivalWorld, Quaternion.Euler(0f, yaw, 0f));
+            if (intoYours)
+            {
+                HorrorAudio.PlayAt(LinkSound(arrive.Style), arrivalWorld, 1f, 40f);
+                if (waited <= 0f) GameUI.Toast(ArrivalHint(arrive.Style));
+            }
+            c.ArrivedThroughLink();
+            return true;
+        }
+
+        static string ArrivalHint(LinkStyle style)
+        {
+            switch (style)
+            {
+                case LinkStyle.FloatingStairs:
+                case LinkStyle.StairsUp:
+                case LinkStyle.StairsDown: return "Se oyen pasos en la escalera…";
+                case LinkStyle.HatchDown:
+                case LinkStyle.HatchUp: return "Se abrió una escotilla…";
+                case LinkStyle.ChalkDoor: return "La puerta de gis se iluminó…";
+                case LinkStyle.Slide: return "Algo bajó por el tobogán…";
+                default: return "Se abrió una puerta…";
+            }
+        }
+
+        static bool AreasTouch(string a, string b)
+        {
+            var area = HouseArea.Get(a);
+            if (area == null) return false;
+            foreach (var l in area.Links) if (l.ToArea == b) return true;
+            return false;
         }
 
         // ---------- Pasar a otra zona ----------
@@ -261,103 +487,97 @@ namespace Sotano6.Core
             State = GameState.Transition;
             var target = HouseArea.Get(link.ToArea);
             var arrive = target != null ? target.Link(link.ToLink) : null;
-            if (arrive == null)
+            if (arrive == null || !_house.ContainsKey(target.Id))
             {
                 State = GameState.Playing;
                 _escapeBusy = false;
                 yield break;
             }
+            HouseBuilder.LinkArrival(arrive, out var pos, out var yaw);
 
-            // Si el payaso te estaba persiguiendo o te acaba de ver, te sigue.
-            bool follow = false;
+            // Si un payaso te persigue o te acaba de ver, se va detrás de ti por el mismo paso (caminando hasta él).
+            // Al nivel de los backrooms (o de regreso a la casa) no siempre se anima a seguirte.
             foreach (var c in _clowns)
-                if (c != null && (c.Current == ClownBrain.State.Chase || Time.time - c.LastSawPlayerTime < 4f)) follow = true;
-            if (follow)
             {
-                _escapeClownArea = null;
-                _escapeFollowAt = Time.time + Random.Range(4f, 7f);
-                _escapeFollowLink = arrive;
-                _escapeFollowArea = target.Id;
+                if (c == null || !c.SameAreaAsPlayer) continue;
+                if (c.Current != ClownBrain.State.Chase && Time.time - c.LastSawPlayerTime > 4f) continue;
+                if (!c.Region.Contains(target.Id) && Random.value > 0.6f) continue;
+                c.TravelVia(link, target.Id, pos + AreaUp(target.Id), hurry: true);
             }
 
             HorrorAudio.Play2D(LinkSound(link.Style), 0.6f);
-            yield return GameUI.Fade(1f, 0.45f);
-            HouseBuilder.LinkArrival(arrive, out var pos, out var yaw);
-            EscapeBuild(target, pos, yaw, 5f);
+            yield return GameUI.Fade(1f, 0.3f);
+            EscapeEnterArea(target, pos, yaw);
             State = GameState.Playing;
             _escapeBusy = false;
-            GameUI.Toast(target.Name);
-            yield return GameUI.Fade(0f, 0.45f);
+            if (IsBackroomsArea(target.Id) && !_escapeSawBackrooms)
+            {
+                _escapeSawBackrooms = true;
+                string other = "otro payaso";
+                foreach (var c in _clowns)
+                    if (c != null && c.Region.Contains(HouseArea.Backrooms) && c.profile != null) other = c.profile.displayName;
+                GameUI.Toast($"{target.Name}: aquí vive {other}. Busca rápido y regresa por la puerta de gis");
+            }
+            else GameUI.Toast(target.Name);
+            yield return GameUI.Fade(0f, 0.3f);
         }
 
         // ---------- Cada cuadro (lo llama EscapeUI) ----------
 
         public void EscapeTick()
         {
-            if (!EscapeActive || State != GameState.Playing) return;
-
-            // El payaso que te seguía llega por la escalera o la puerta.
-            if (_escapeFollowAt > 0f && Time.time >= _escapeFollowAt)
+            if (_escapeRun == null) return;
+            if (!EscapeActive)
             {
-                _escapeFollowAt = -1f;
-                _escapeClownArea = _escapeFollowArea;
-                if (_escapeFollowArea == _escapeArea.Id) EscapeClownEnters(_escapeFollowLink, "¡Te siguió!");
+                if (_house.Count > 0) EscapeCleanupAfterLeaving();
                 return;
             }
-            if (_escapeClownArea == null) return;
+            if (State != GameState.Playing) return;
 
-            _escapeClownTimer -= Time.deltaTime;
-            if (_escapeClownTimer > 0f) return;
-            _escapeClownTimer = Random.Range(35f, 70f);
-
-            if (_escapeClownArea != _escapeArea.Id)
-            {
-                // Está en otra zona: a veces viene a la tuya, a veces se va a otra.
-                if (_escapeComeNext || Random.value < 0.55f) EscapeClownEnters(null, "Se abrió una puerta en algún lugar de la casa…");
-                else _escapeClownArea = EscapeOtherArea(_escapeClownArea, new System.Random(Random.Range(1, int.MaxValue)));
-                _escapeComeNext = false;
-                return;
-            }
-
-            // Está en tu zona patrullando lejos: a veces se va a otra.
+            // Si el payaso anda en la zona de arriba o de abajo, de vez en cuando se le oye.
+            _escapeUpstairsTimer -= Time.deltaTime;
+            if (_escapeUpstairsTimer > 0f) return;
+            _escapeUpstairsTimer = Random.Range(8f, 15f);
             foreach (var c in _clowns)
             {
-                if (c == null || c.Current != ClownBrain.State.Patrol) continue;
-                if (Vector3.Distance(c.transform.position, _player.transform.position) < 14f || Random.value > 0.35f) continue;
-                Destroy(c.gameObject);
-                _clowns.Clear();
-                _escapeClownArea = EscapeOtherArea(_escapeArea.Id, new System.Random(Random.Range(1, int.MaxValue)));
+                if (c == null || c.SameAreaAsPlayer || string.IsNullOrEmpty(c.AreaId)) continue;
+                if (c.Current == ClownBrain.State.Waiting || !AreasTouch(_escapeArea.Id, c.AreaId)) continue;
+                bool busy = c.Traveling || c.Current == ClownBrain.State.Chase || c.Current == ClownBrain.State.Search;
+                HorrorAudio.Play2D(busy ? "sfx_tabla_suelo" : "sfx_paso_madera", busy ? 0.35f : 0.2f);
                 break;
             }
         }
 
-        /// <summary>El payaso entra a la zona del jugador por un paso (o por uno al azar).</summary>
-        void EscapeClownEnters(AreaLink via, string message)
+        /// <summary>
+        /// Un ruido fuerte (correr, tirar algo, una trampa) se oye a una zona de distancia, o a dos si es muy fuerte:
+        /// el payaso que está ahí se viene a buscar, caminando por la casa.
+        /// </summary>
+        public void EscapeHeardNoise(float radius, Vector3 position)
         {
-            if (_clowns.Count > 0) return;
-            _escapeClownArea = _escapeArea.Id;
-            if (via == null && _escapeArea.Links.Count > 0) via = _escapeArea.Links[Random.Range(0, _escapeArea.Links.Count)];
-            var cell = via != null ? via.Cell : EscapeFarCell(FloorBuilder.WorldToCell(_player.transform.position), 4);
-            if (Vector3.Distance(FloorBuilder.CellCenter(cell), _player.transform.position) < 7f)
-                cell = EscapeFarCell(FloorBuilder.WorldToCell(_player.transform.position), 3);
-            var brain = EscapeSpawnClown(cell, 1.5f);
-            // Va a mirar cerca de donde estás, sin ir directo: se le oye venir.
-            var near = FloorBuilder.WorldToCell(_player.transform.position) + new Vector2Int(Random.Range(-1, 2), Random.Range(-1, 2));
-            var l = _floor.Layout;
-            near.x = Mathf.Clamp(near.x, 0, l.Width - 1);
-            near.y = Mathf.Clamp(near.y, 0, l.Height - 1);
-            brain.ForceInvestigate(FloorBuilder.CellCenter(near));
-            HorrorAudio.PlayAt("sfx_payaso_risa_lejos", brain.transform.position, 0.9f, 40f);
-            GameUI.Toast(message);
+            if (!EscapeActive || State != GameState.Playing || radius < 9f) return;
+            foreach (var c in _clowns)
+            {
+                if (c == null || c.SameAreaAsPlayer || string.IsNullOrEmpty(c.AreaId)) continue;
+                if (c.Current == ClownBrain.State.Waiting) continue;
+                if (c.Traveling && c.TravelTarget == _escapeArea.Id) continue;
+                if (!c.Region.Contains(_escapeArea.Id)) continue;
+                int hops = EscapeHops(c.AreaId, _escapeArea.Id);
+                float reach = (radius >= 14f ? 2f : 1f) * Mathf.Max(1f, c.profile.hearingMul);
+                if (hops < 0 || hops > reach) continue;
+                c.TravelTo(_escapeArea.Id, position, hurry: true);
+                HorrorAudio.Play2D("sfx_payaso_risa_lejos", 0.35f);
+                GameUI.Toast(EscapeAreaHeight(c.AreaId) > EscapeAreaHeight(_escapeArea.Id) ? "Algo se movió arriba… te oyó" : "Algo se movió abajo… te oyó");
+            }
         }
 
-        /// <summary>Un ruido fuerte en otra zona hace que el payaso venga antes.</summary>
-        public void EscapeHeardNoise(float radius)
+        /// <summary>Trampa de globos de Beta: en la zona donde está el payaso, no en la del jugador.</summary>
+        public void SpawnBalloonTrapFor(ClownBrain c)
         {
-            if (!EscapeActive || _escapeClownArea == null || _escapeClownArea == _escapeArea.Id) return;
-            if (radius < 10f) return;
-            _escapeComeNext = true;
-            _escapeClownTimer = Mathf.Min(_escapeClownTimer, 6f);
+            var floor = c.HomeFloor ?? _floor;
+            if (floor == null || floor.Root == null) return;
+            var cell = FloorBuilder.WorldToCell(c.transform.position);
+            if (!floor.Layout.InBounds(cell)) return;
+            FloorBuilder.BuildBalloonTrap(FloorBuilder.CellCenter(cell) + floor.Root.transform.position, floor.Root.transform);
         }
 
         // ---------- Objetos y salida ----------
@@ -419,6 +639,7 @@ namespace Sotano6.Core
                 case LinkStyle.ShedDoor:
                 case LinkStyle.ExitDoor: return "sfx_puerta_abrir";
                 case LinkStyle.Slide: return "sfx_tabla_suelo";
+                case LinkStyle.ChalkDoor: return "sfx_tv_estatica";
                 default: return "sfx_tabla_suelo";
             }
         }
@@ -458,6 +679,8 @@ namespace Sotano6.Core
                 it.Dropped = true;
                 it.Area = run.Area;
                 it.Position = new Vector3(where.x + 0.3f * i++, 0.02f, where.z);
+                // La zona ya no se vuelve a armar: el objeto se pone ahí mismo.
+                if (_house.TryGetValue(run.Area, out var dropFloor) && dropFloor.Root != null) HouseBuilder.SpawnItem(it, dropFloor.Root.transform);
             }
             run.Lives--;
 
@@ -474,11 +697,9 @@ namespace Sotano6.Core
             yield return GameUI.Fade(1f, 0.6f);
             var rng = new System.Random(Random.Range(1, int.MaxValue));
             EscapePickWake(rng, run.Area, room != null ? room.Key : '\0', out var area, out var cell, out var roomName);
-            // El payaso se queda lejos un rato: en otra zona o al otro lado de la casa.
-            _escapeClownArea = rng.NextDouble() < 0.6 ? EscapeOtherArea(area.Id, rng) : area.Id;
-            _escapeFollowAt = -1f;
-            _escapeClownTimer = 40f;
-            EscapeBuild(area, FloorBuilder.CellCenter(cell) + Vector3.up * 0.05f, (float)rng.NextDouble() * 360f, 10f);
+            EscapeEnterArea(area, FloorBuilder.CellCenter(cell) + Vector3.up * 0.05f, (float)rng.NextDouble() * 360f);
+            // Los payasos quedan lejos: en otra zona o al otro lado de la casa. Nunca encima de ti al despertar.
+            EscapeScatterClowns(rng, area.Id, cell);
             State = GameState.Playing;
             SetCursorLocked(true);
             string left = run.Lives == 1 ? "Es la última noche" : $"Te quedan {run.Lives} noches";

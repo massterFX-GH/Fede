@@ -39,6 +39,8 @@ namespace Sotano6.Escape
         Slide,
         /// <summary>Puerta de emergencia con letrero EXIT.</summary>
         ExitDoor,
+        /// <summary>Puerta pintada con gis en una pared: el portal a los backrooms (y de regreso a la casa).</summary>
+        ChalkDoor,
     }
 
     public class HouseRoom
@@ -434,8 +436,8 @@ namespace Sotano6.Escape
                 .Door('W', 'T', DoorKind.Arch)
                 .Door('T', 'U')
                 .AddLink("escotilla_cimientos", 0, 2, Dir.N, Ground, "escotilla_servicio", "Subir por la escotilla", LinkStyle.HatchUp)
-                .AddLink("bunker_escalera", 4, 0, Dir.S, Yard, "caseta", "Subir a la caseta del jardín", LinkStyle.HatchUp)
-                .AddLink("elevador_bunker", 4, 0, Dir.E, Backrooms, "elevador_backrooms", "Tomar el elevador (-1 BACKROOMS)", LinkStyle.Elevator);
+                .AddLink("bunker_escalera", 4, 0, Dir.S, Yard, "caseta", "Subir a la caseta del jardín", LinkStyle.HatchUp);
+            // La entrada a los backrooms ya no es el elevador: es una puerta de gis que cambia de lugar cada noche (HouseMap.Run.cs).
             _areas[sotano.Id] = sotano;
 
             // Backrooms: papel tapiz mostaza en chevrón, alfombra húmeda, paneles fluorescentes.
@@ -471,8 +473,8 @@ namespace Sotano6.Escape
                 .Door('A', 'C', DoorKind.Arch)
                 .Door('O', 'S', DoorKind.Arch)
                 .Door('C', 'S', DoorKind.Arch)
-                .AddLink("elevador_backrooms", 0, 4, Dir.N, Basement, "elevador_bunker", "Tomar el elevador de regreso", LinkStyle.Elevator)
                 .AddLink("tobogan_azul", 2, 0, Dir.S, Pools, "salida_piscinas", "Tirarse por el tobogán azul", LinkStyle.Slide);
+            // Este plano es solo el de respaldo: cada noche los backrooms se generan al azar (HouseMap.Run.cs).
             _areas[back.Id] = back;
 
             // Cuartos de alberca: todo de mosaico blanco, agua verde turbia.

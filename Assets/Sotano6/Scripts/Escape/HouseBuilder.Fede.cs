@@ -101,6 +101,10 @@ namespace Sotano6.Escape
                     break;
                 }
 
+                case LinkStyle.ChalkDoor:
+                    ChalkDoor(go);
+                    break;
+
                 case LinkStyle.ExitDoor:
                 {
                     var door = Plain("exit_door", new Color(0.55f, 0.57f, 0.58f), 0.4f);
@@ -114,6 +118,39 @@ namespace Sotano6.Escape
                     break;
                 }
             }
+        }
+
+        /// <summary>
+        /// Puerta dibujada con gis en la pared: el contorno, la perilla y unos rayones. Por dentro brilla apenas,
+        /// como si del otro lado hubiera luz amarilla (los backrooms).
+        /// </summary>
+        static void ChalkDoor(Transform go)
+        {
+            var chalk = Placeholder.Mat("fede_glow_chalk", new Color(0.92f, 0.92f, 0.88f), new Color(0.35f, 0.35f, 0.33f), 0.1f);
+            var inside = Placeholder.Mat("fede_glow_chalk_in", new Color(0.05f, 0.045f, 0.02f), new Color(0.12f, 0.1f, 0.03f), 0.1f);
+            const float z = 0.012f, w = 1.0f, h = 2.0f, t = 0.045f;
+            Placeholder.Box("Del otro lado", go, new Vector3(0f, h / 2f, z * 0.5f), new Vector3(w, h, 0.004f), inside, collider: false);
+            Placeholder.Box("Gis", go, new Vector3(-w / 2f, h / 2f, z), new Vector3(t, h, 0.005f), chalk, collider: false);
+            Placeholder.Box("Gis", go, new Vector3(w / 2f, h / 2f, z), new Vector3(t, h, 0.005f), chalk, collider: false);
+            // Arco de arriba en 6 trazos.
+            for (int i = 0; i < 6; i++)
+            {
+                float a0 = Mathf.PI * i / 6f, a1 = Mathf.PI * (i + 1) / 6f;
+                var p0 = new Vector3(Mathf.Cos(a0) * w / 2f, h + Mathf.Sin(a0) * 0.3f, z);
+                var p1 = new Vector3(Mathf.Cos(a1) * w / 2f, h + Mathf.Sin(a1) * 0.3f, z);
+                var seg = Placeholder.Box("Gis", go, (p0 + p1) / 2f, new Vector3((p1 - p0).magnitude + 0.02f, t, 0.005f), chalk, collider: false);
+                seg.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(p1.y - p0.y, p1.x - p0.x) * Mathf.Rad2Deg);
+            }
+            Placeholder.Box("Gis", go, new Vector3(0f, 0.02f, z), new Vector3(w + 0.1f, t, 0.005f), chalk, collider: false);
+            Placeholder.Shape(PrimitiveType.Sphere, "Perilla de gis", go, new Vector3(0.32f, 1.0f, z), new Vector3(0.09f, 0.09f, 0.005f), chalk);
+            // Rayones de niño alrededor.
+            for (int i = 0; i < 5; i++)
+            {
+                var r = Placeholder.Box("Rayón", go, new Vector3(-0.75f + i * 0.37f, 2.55f + (i % 2) * 0.08f, z), new Vector3(0.18f, 0.025f, 0.005f), chalk, collider: false);
+                r.transform.localRotation = Quaternion.Euler(0f, 0f, i % 2 == 0 ? 25f : -30f);
+            }
+            var l = AddLight(go, new Vector3(0f, 1.2f, 0.5f), new Color(1f, 0.9f, 0.55f), 0.35f, 2.5f);
+            l.name = "Brillo de la puerta de gis";
         }
 
         static void SlideMouth(Transform go, Vector3 at, Color color, bool sad)

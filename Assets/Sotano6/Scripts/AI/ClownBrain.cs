@@ -19,7 +19,7 @@ namespace Sotano6.AI
     /// </summary>
     public partial class ClownBrain : MonoBehaviour
     {
-        public enum State { Waiting, Patrol, Suspicious, Search, Chase, GoToHiding, CheckLocker, Guard, Ambush, Stalk }
+        public enum State { Waiting, Patrol, Suspicious, Search, Chase, GoToHiding, CheckLocker, Guard, Ambush, Stalk, Travel }
 
         public ClownProfile profile;
         public State Current { get; private set; } = State.Waiting;
@@ -117,6 +117,7 @@ namespace Sotano6.AI
                 case State.Guard: TickGuard(); break;
                 case State.Ambush: TickAmbush(); break;
                 case State.Stalk: TickStalk(); break;
+                case State.Travel: TickTravel(); break;
             }
 
             TickRule();
@@ -144,6 +145,7 @@ namespace Sotano6.AI
         void TickPatrol()
         {
             if (TryStartStalk()) return;
+            if (TryRoam()) return;
             if (FollowPath(profile.patrolSpeed)) PathTo(FloorBuilder.CellCenter(GridPath.RandomCell(_layout)));
         }
 
@@ -249,7 +251,8 @@ namespace Sotano6.AI
         {
             HidingSpot best = null;
             float bestD = maxDistance * maxDistance;
-            foreach (var s in GameManager.Instance.Floor.HidingSpots)
+            var floor = HomeFloor ?? GameManager.Instance.Floor;
+            foreach (var s in floor.HidingSpots)
             {
                 if (s == null) continue;
                 float d = (s.viewPoint.position - transform.position).sqrMagnitude;
@@ -387,7 +390,7 @@ namespace Sotano6.AI
                     if (Current == State.Patrol && _ruleTimer <= 0f)
                     {
                         _ruleTimer = 18f;
-                        GameManager.Instance.SpawnBalloonTrap(transform.position);
+                        GameManager.Instance.SpawnBalloonTrapFor(this);
                     }
                     break;
             }
@@ -454,6 +457,8 @@ namespace Sotano6.AI
         void HandleNoise(Vector3 pos, float radius, object source)
         {
             if (_layout == null) return;
+            // Otra zona de la casa (otra altura): desde ahí no se oye directo; de eso se encarga el GameManager.
+            if (Mathf.Abs(pos.y - transform.position.y) > 20f) return;
             if (Flat(pos - transform.position).magnitude > radius * profile.hearingMul) return;
             // Un jadeo dentro de un casillero delata el escondite.
             if (source is HidingSpot spot)

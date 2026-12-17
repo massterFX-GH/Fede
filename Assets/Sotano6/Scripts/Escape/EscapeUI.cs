@@ -54,7 +54,7 @@ namespace Sotano6.Escape
         void HandleNoise(Vector3 pos, float radius, object source)
         {
             var gm = GameManager.Instance;
-            if (gm != null) gm.EscapeHeardNoise(radius);
+            if (gm != null) gm.EscapeHeardNoise(radius, pos);
         }
 
         void Update()
