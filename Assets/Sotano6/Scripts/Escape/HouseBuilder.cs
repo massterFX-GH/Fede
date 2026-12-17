@@ -88,6 +88,7 @@ namespace Sotano6.Escape
                 taken.Add((area.FrontDoorCell, area.FrontDoorSide));
                 BuildFrontDoor(area.FrontDoorCell, area.FrontDoorSide, root);
             }
+            BuildExits(area, run, root, taken);
 
             // Celdas con objetos: ahí no van muebles grandes que los tapen.
             var itemCells = new HashSet<Vector2Int>();

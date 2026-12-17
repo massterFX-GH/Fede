@@ -53,6 +53,10 @@ namespace Sotano6.AI
         public int searchHops = 4;
         public float alertRadius = 16f;
         public float catchDistance = 1.1f;
+        [Tooltip("Multiplica la distancia a la que oye ruidos (1 = normal).")]
+        public float hearingMul = 1f;
+        [Tooltip("Multiplica su vista cuando tienes la linterna apagada (1 = te ve igual en la oscuridad).")]
+        public float darkSightMul = 1f;
 
         [Header("Inteligencia")]
         [Tooltip("Probabilidad base de abrir un escondite cercano mientras busca.")]

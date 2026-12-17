@@ -64,21 +64,23 @@ namespace Sotano6.Core
 
         // ---------- Empezar ----------
 
-        public void StartEscape(CharacterDef character)
+        /// <param name="daily">Reto del día: la casa, las salidas y el payaso salen de la fecha, iguales para todos.</param>
+        public void StartEscape(CharacterDef character, bool daily = false)
         {
             Time.timeScale = 1f;
-            int seed = debugSeed != 0 ? debugSeed : Random.Range(1, int.MaxValue);
+            string dailyKey = EscapeExits.TodayKey;
+            int seed = debugSeed != 0 ? debugSeed : daily ? EscapeExits.DailySeed(dailyKey) : Random.Range(1, int.MaxValue);
             var rng = new System.Random(seed);
-            var run = new EscapeRun { Character = character, Seed = seed, StartTime = Time.time };
+            var run = new EscapeRun { Character = character, Seed = seed, StartTime = Time.time, Daily = daily, DailyKey = dailyKey };
             run.Night = PlayerPrefs.GetInt(EscapeNightKey, 0) + 1;
             PlayerPrefs.SetInt(EscapeNightKey, run.Night);
 
-            // Un payaso distinto al de la noche anterior.
+            // Un payaso distinto al de la partida anterior (en el reto del día, el que toque por la fecha).
             var pool = new List<string>(EscapeRun.ClownPool);
             var last = PlayerPrefs.GetString(EscapeLastClownKey, "");
-            if (pool.Count > 1) pool.Remove(last);
+            if (!daily && pool.Count > 1) pool.Remove(last);
             run.ClownId = pool[rng.Next(pool.Count)];
-            PlayerPrefs.SetString(EscapeLastClownKey, run.ClownId);
+            if (!daily) PlayerPrefs.SetString(EscapeLastClownKey, run.ClownId);
             PlayerPrefs.Save();
             _escapeRun = run;
 
@@ -105,7 +107,7 @@ namespace Sotano6.Core
             _player.SetPitch(30f);
             State = GameState.Playing;
             SetCursorLocked(true);
-            GameUI.ShowTitle($"NOCHE {run.Night}", EscapeRun.HintFor(run.ClownId));
+            GameUI.ShowTitle(daily ? $"RETO DEL DÍA · NOCHE 1 DE {EscapeRun.StartLives}" : $"NOCHE 1 DE {EscapeRun.StartLives}", EscapeRun.HintFor(run.ClownId));
             GameUI.Toast($"Despertaste en: {roomName}. Hay una nota en el piso: léela");
         }
 
@@ -182,12 +184,48 @@ namespace Sotano6.Core
 
         ClownBrain EscapeSpawnClown(Vector2Int cell, float wait)
         {
-            var profile = ClownProfile.Get(_escapeRun.ClownId);
+            var profile = EscapeClownProfile(_escapeRun.ClownId, _escapeRun.NightNumber);
             var go = profile.Spawn(FloorBuilder.CellCenter(cell), _clownRoot);
             var brain = go.AddComponent<ClownBrain>();
             brain.Init(_floor.Layout, _player, profile, wait);
             _clowns.Add(brain);
             return brain;
+        }
+
+        /// <summary>
+        /// Copia del perfil del payaso con su regla del modo escape y la dificultad de la noche
+        /// (cada noche es un poco más rápido, ve y oye más lejos y revisa más escondites).
+        /// </summary>
+        static ClownProfile EscapeClownProfile(string id, int night)
+        {
+            var p = Object.Instantiate(ClownProfile.Get(id));
+            switch (id)
+            {
+                case "MiniMini":
+                    // Ve en la oscuridad: la linterna no cambia nada.
+                    p.darkSightMul = 1f;
+                    p.flashlightBonus = 0f;
+                    p.sightRange = Mathf.Max(p.sightRange, 12f);
+                    break;
+                case "Beta":
+                    // Pone trampas de globos (en la casa no hay otros payasos a quién llamar).
+                    p.rule = ClownRule.Balloons;
+                    p.darkSightMul = 0.6f;
+                    break;
+                default:
+                    // Duffy: oído fino.
+                    p.hearingMul = 1.7f;
+                    p.darkSightMul = 0.6f;
+                    break;
+            }
+            float k = night - 1;
+            p.patrolSpeed *= 1f + 0.06f * k;
+            p.investigateSpeed *= 1f + 0.06f * k;
+            p.chaseSpeed *= 1f + 0.05f * k;
+            p.sightRange *= 1f + 0.06f * k;
+            p.hearingMul *= 1f + 0.1f * k;
+            p.lockerCheckChance = Mathf.Min(0.8f, p.lockerCheckChance + 0.08f * k);
+            return p;
         }
 
         Vector2Int EscapeFarCell(Vector2Int from, int minDistance)
@@ -347,13 +385,15 @@ namespace Sotano6.Core
             Destroy(pickup.gameObject);
         }
 
-        public void EscapeWin()
+        public void EscapeWin(string exitId = EscapeExits.Front)
         {
             if (!EscapeActive || State != GameState.Playing) return;
             var run = _escapeRun;
             run.Finished = true;
             run.Won = true;
             run.EndTime = Time.time;
+            run.ExitUsed = exitId;
+            EscapeExits.Record(run, exitId, run.EndTime - run.StartTime);
             var key = run.Item(EscapeRun.FrontKey);
             if (key != null) key.Used = true;
             HorrorAudio.Play2D("sfx_porton_cochera", 0.8f);
@@ -438,8 +478,9 @@ namespace Sotano6.Core
             EscapeBuild(area, FloorBuilder.CellCenter(cell) + Vector3.up * 0.05f, (float)rng.NextDouble() * 360f, 10f);
             State = GameState.Playing;
             SetCursorLocked(true);
-            string left = run.Lives == 1 ? "Te queda 1 oportunidad" : $"Te quedan {run.Lives} oportunidades";
-            GameUI.Toast($"Despertaste en: {roomName}. {left}");
+            string left = run.Lives == 1 ? "Es la última noche" : $"Te quedan {run.Lives} noches";
+            GameUI.ShowTitle($"NOCHE {run.NightNumber} DE {EscapeRun.StartLives}", run.Lives == 1 ? "Última noche. El payaso está furioso." : "El payaso es más rápido esta noche.");
+            GameUI.Toast($"Despertaste en: {roomName}. {left}. Lo que ya hiciste se queda");
             yield return GameUI.Fade(0f, 0.8f);
         }
     }

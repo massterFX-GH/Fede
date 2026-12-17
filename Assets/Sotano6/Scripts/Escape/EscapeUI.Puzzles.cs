@@ -65,7 +65,7 @@ namespace Sotano6.Escape
 
         void BuildPuzzleStyles()
         {
-            _paper = new GUIStyle(GUI.skin.label) { fontSize = 19, wordWrap = true, alignment = TextAnchor.UpperLeft };
+            _paper = new GUIStyle(GUI.skin.label) { fontSize = 17, wordWrap = true, alignment = TextAnchor.UpperLeft };
             _paper.normal.textColor = new Color(0.14f, 0.1f, 0.08f);
             _paperHead = new GUIStyle(_paper) { fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperCenter };
             _paperHead.normal.textColor = new Color(0.5f, 0.06f, 0.05f);
@@ -120,11 +120,26 @@ namespace Sotano6.Escape
                 return;
             }
 
-            var st = run.Station;
-            string candado = run.CodeOpen ? "Candado: ABIERTO" : "Candado: " + EscapePuzzles.CodeHint(run);
-            string seguro = st == null || st.Done ? "Seguro: ABIERTO" : $"Seguro: {st.PartsName} {st.Placed}/{st.Needed} en la {st.Name.ToLower()}";
-            string llave = run.Has(EscapeRun.FrontKey) ? "Llave: ¡la tienes!" : "Llave: sin encontrar";
-            string text = $"<b>PUERTA PRINCIPAL</b>\n{candado}\n{seguro}\n{llave}";
+            var sb = new System.Text.StringBuilder("<b>SALIDAS ABIERTAS</b>");
+            foreach (var ex in run.Exits)
+            {
+                if (!ex.Open) continue;
+                if (ex.Front)
+                {
+                    var st = run.Station;
+                    sb.Append("\n<b>Puerta principal</b>");
+                    sb.Append(run.CodeOpen ? "\n  Candado: abierto" : "\n  Candado: " + EscapePuzzles.CodeHint(run));
+                    sb.Append(st == null || st.Done ? "\n  Seguro: abierto" : $"\n  Seguro: {st.PartsName} {st.Placed}/{st.Needed}");
+                    sb.Append(run.Has(EscapeRun.FrontKey) ? "\n  Llave: ¡la tienes!" : "\n  Llave: sin encontrar");
+                }
+                else
+                {
+                    sb.Append($"\n<b>{ex.Name}</b> {ex.Placed.Count}/{ex.Needs.Count}");
+                    var miss = EscapeExits.Missing(ex);
+                    sb.Append(miss.Count == 0 ? "\n  ¡Lista para escapar!" : "\n  Falta: " + string.Join(", ", miss));
+                }
+            }
+            string text = sb.ToString();
             var style = new GUIStyle(_hudBox) { richText = true };
             float th = style.CalcHeight(new GUIContent(text), bw - 20) + 14;
             Fill(new Rect(x, y, bw, th), new Color(0f, 0f, 0f, 0.45f));
@@ -229,13 +244,17 @@ namespace Sotano6.Escape
                 st.normal.textColor = new Color(0.1f, 0.25f, 0.6f);
                 GUI.Label(new Rect(p.x - 60, p.y + 6, 120, 30), "→ " + (to != null ? to.Name : link.ToArea), st);
             }
-            if (area.HasFrontDoor)
+            // Salidas de esta zona: rojas si están abiertas esta noche, grises si están bloqueadas.
+            foreach (var ex in run.Exits)
             {
-                var p = SidePoint(area.FrontDoorCell, area.FrontDoorSide, area, ox, oy, cp);
-                Fill(new Rect(p.x - 9, p.y - 9, 18, 18), new Color(0.8f, 0.1f, 0.08f));
-                var st = new GUIStyle(_mapLabel);
-                st.normal.textColor = new Color(0.7f, 0.05f, 0.05f);
-                GUI.Label(new Rect(p.x - 60, p.y - 30, 120, 22), "SALIDA", st);
+                if (ex.Area != area.Id) continue;
+                var p = SidePoint(ex.Cell, ex.Side, area, ox, oy, cp);
+                var col = ex.Open ? new Color(0.8f, 0.1f, 0.08f) : new Color(0.4f, 0.38f, 0.35f);
+                Fill(new Rect(p.x - 9, p.y - 9, 18, 18), col);
+                var st = new GUIStyle(_mapLabel) { fontSize = 12 };
+                st.normal.textColor = col;
+                st.hover.textColor = col;
+                GUI.Label(new Rect(p.x - 80, p.y - 34, 160, 26), ex.Open ? "SALIDA" : "bloqueada", st);
             }
             if (run.Station != null && run.Station.Area == area.Id)
             {

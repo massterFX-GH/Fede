@@ -146,6 +146,7 @@ namespace Sotano6.Escape
             {
                 var run = GameManager.Instance != null ? GameManager.Instance.Escape : null;
                 if (run == null) return "Puerta principal";
+                if (!run.FrontOpen) return "Puerta principal: tapiada esta noche";
                 if (!run.CodeOpen) return "Candado de la puerta: escribir los 3 números";
                 var missing = EscapePuzzles.Missing(run);
                 if (missing.Count == 0) return "Abrir la puerta principal y escapar";
@@ -158,6 +159,15 @@ namespace Sotano6.Escape
             var gm = GameManager.Instance;
             if (gm == null || gm.Escape == null) return;
             var run = gm.Escape;
+            if (!run.FrontOpen)
+            {
+                if (Time.time < _rattleCooldown) return;
+                _rattleCooldown = Time.time + 1.5f;
+                NoiseSystem.Emit(transform.position, 14f, this);
+                HorrorAudio.PlayAt("sfx_puerta_bloqueada", transform.position, 1f);
+                GameUI.Toast("Esta noche la tapiaron con tablas. Mira en tu nota cuáles salidas están abiertas");
+                return;
+            }
             if (!run.CodeOpen)
             {
                 EscapeUI.OpenPadlock(TryCode);
@@ -166,7 +176,7 @@ namespace Sotano6.Escape
             var missing = EscapePuzzles.Missing(run);
             if (missing.Count == 0)
             {
-                gm.EscapeWin();
+                gm.EscapeWin(EscapeExits.Front);
                 return;
             }
             if (Time.time < _rattleCooldown) return;

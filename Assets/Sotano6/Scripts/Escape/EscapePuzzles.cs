@@ -52,13 +52,33 @@ namespace Sotano6.Escape
         public const string PartPrefix = "pieza_";
         public const int CodeLength = 3;
 
-        /// <summary>Reparte los acertijos de la noche. <paramref name="introPos"/> es donde cae la nota inicial.</summary>
+        /// <summary>
+        /// Reparte los acertijos de la noche: elige las 2 salidas abiertas y pone lo que pide cada una.
+        /// <paramref name="introPos"/> es donde cae la nota inicial.
+        /// </summary>
         public static void Setup(EscapeRun run, System.Random rng, HouseArea wakeArea, Vector3 introPos)
         {
             run.Clues.Clear();
             run.Station = null;
             run.CodeOpen = false;
+            run.Code = "";
+            EscapeExits.Choose(run, rng);
 
+            var used = new HashSet<string>();
+            used.Add(CellKey(wakeArea.Id, FloorBuilder.WorldToCell(introPos)));
+            char wakeRoom = wakeArea.At(FloorBuilder.WorldToCell(introPos));
+
+            if (run.FrontOpen) SetupFrontDoor(run, rng, wakeArea, wakeRoom, used);
+            else run.CodeOpen = true;
+            EscapeExits.PlaceItems(run, rng, used);
+
+            // La nota de instrucciones, tirada enfrente de donde despiertas.
+            run.Clues.Add(new ClueState { Id = "intro", Area = wakeArea.Id, Position = introPos, Intro = true });
+        }
+
+        /// <summary>Puerta principal: 3 papeles, 2 piezas, la llave y el aparato, uno por zona (las 7 zonas).</summary>
+        static void SetupFrontDoor(EscapeRun run, System.Random rng, HouseArea wakeArea, char wakeRoom, HashSet<string> used)
+        {
             // Código de 3 cifras.
             var code = new char[CodeLength];
             for (int i = 0; i < CodeLength; i++) code[i] = (char)('0' + rng.Next(10));
@@ -86,7 +106,6 @@ namespace Sotano6.Escape
             }
             run.Station = st;
 
-            // Una cosa por zona: 3 papeles, 2 piezas, la llave y el aparato (7 zonas).
             var areas = new List<HouseArea>(HouseArea.All);
             for (int i = areas.Count - 1; i > 0; i--)
             {
@@ -94,11 +113,10 @@ namespace Sotano6.Escape
                 (areas[i], areas[j]) = (areas[j], areas[i]);
             }
             var jobs = new List<string> { "papel0", "papel1", "papel2", "pieza0", "pieza1", "llave", "aparato" };
-            // Si hay más zonas que cosas, sobran zonas; si hay menos, se repiten.
             for (int k = 0; k < jobs.Count; k++)
             {
                 var area = areas[k % areas.Count];
-                var pos = PlaceIn(rng, area, area == wakeArea ? area.At(FloorBuilder.WorldToCell(introPos)) : '\0');
+                var pos = FreeSpot(rng, area, area == wakeArea ? wakeRoom : '\0', used);
                 string job = jobs[k];
                 if (job.StartsWith("papel"))
                 {
@@ -107,25 +125,11 @@ namespace Sotano6.Escape
                 }
                 else if (job.StartsWith("pieza"))
                 {
-                    run.Items.Add(new ItemState
-                    {
-                        Id = PartPrefix + job[5],
-                        Name = st.PartName,
-                        Color = st.Color,
-                        Area = area.Id,
-                        Position = pos,
-                    });
+                    run.Items.Add(new ItemState { Id = PartPrefix + job[5], Name = st.PartName, Color = st.Color, Area = area.Id, Position = pos });
                 }
                 else if (job == "llave")
                 {
-                    run.Items.Add(new ItemState
-                    {
-                        Id = EscapeRun.FrontKey,
-                        Name = "Llave de la puerta principal",
-                        Color = new Color(1f, 0.78f, 0.2f),
-                        Area = area.Id,
-                        Position = pos,
-                    });
+                    run.Items.Add(new ItemState { Id = EscapeRun.FrontKey, Name = "Llave de la puerta principal", Color = new Color(1f, 0.78f, 0.2f), Area = area.Id, Position = pos });
                 }
                 else
                 {
@@ -133,9 +137,6 @@ namespace Sotano6.Escape
                     st.Position = FloorBuilder.CellCenter(FloorBuilder.WorldToCell(pos));
                 }
             }
-
-            // La nota de instrucciones, tirada enfrente de donde despiertas.
-            run.Clues.Add(new ClueState { Id = "intro", Area = wakeArea.Id, Position = introPos, Intro = true });
         }
 
         /// <summary>Una cuenta sencilla (para niños) que da el número; a veces el número tal cual.</summary>
@@ -155,23 +156,27 @@ namespace Sotano6.Escape
                     return $"{n + b} - {b}";
                 }
                 default:
-                {
                     // Palitos: |||| = 4
                     return n == 0 ? "cero" : new string('|', n);
-                }
             }
         }
 
-        /// <summary>Un punto en un cuarto de la zona (no pasillos si se puede), lejos de lo que ya se puso.</summary>
-        static Vector3 PlaceIn(System.Random rng, HouseArea area, char avoidRoom)
+        static string CellKey(string area, Vector2Int c) => area + ":" + c.x + "," + c.y;
+
+        /// <summary>
+        /// Un punto en un cuarto de la zona (no pasillos si se puede), en una celda donde no haya otra cosa
+        /// de los acertijos (<paramref name="used"/>).
+        /// </summary>
+        public static Vector3 FreeSpot(System.Random rng, HouseArea area, char avoidRoom, HashSet<string> used)
         {
-            var rooms = new List<HouseRoom>();
+            var cells = new List<Vector2Int>();
             foreach (var r in area.Rooms.Values)
-                if (r.Type != RoomType.Hall && r.Type != RoomType.Tunnel && r.Key != avoidRoom) rooms.Add(r);
-            if (rooms.Count == 0) rooms.AddRange(area.Rooms.Values);
-            var room = rooms[rng.Next(rooms.Count)];
-            var cells = area.CellsOf(room.Key);
+                if (r.Type != RoomType.Hall && r.Type != RoomType.Tunnel && r.Key != avoidRoom) cells.AddRange(area.CellsOf(r.Key));
+            if (cells.Count == 0)
+                foreach (var r in area.Rooms.Values) cells.AddRange(area.CellsOf(r.Key));
             var c = cells[rng.Next(cells.Count)];
+            for (int tries = 0; tries < 16 && used.Contains(CellKey(area.Id, c)); tries++) c = cells[rng.Next(cells.Count)];
+            used.Add(CellKey(area.Id, c));
             var offset = new Vector3((float)rng.NextDouble() - 0.5f, 0f, (float)rng.NextDouble() - 0.5f) * 1.2f;
             return FloorBuilder.CellCenter(c) + offset + Vector3.up * 0.02f;
         }
@@ -224,16 +229,25 @@ namespace Sotano6.Escape
 
         public static string IntroText(EscapeRun run)
         {
-            var st = run.Station;
-            var stArea = st != null ? HouseArea.Get(st.Area) : null;
-            return
-                "Si encontraste esto, ya despertaste. No hagas ruido.\n\n" +
-                "La puerta principal (planta baja) tiene TRES cerraduras:\n" +
-                "1. Un CANDADO de 3 números. Cada número está escrito en un papel como este, escondido en un piso distinto.\n" +
-                $"2. Un SEGURO: pon 2 {st?.PartsName} en la {st?.Name.ToLower()} ({stArea?.Name}).\n" +
-                "3. La LLAVE, que está en algún lugar de la casa.\n\n" +
-                "Cada piso esconde algo: planta baja, planta alta, azotea, jardín, sótano… y más abajo.\n" +
-                "Si el payaso te ve, corre y escóndete. Si te atrapa 3 veces, se acabó.";
+            var sb = new System.Text.StringBuilder();
+            sb.Append("Si encontraste esto, ya despertaste. No hagas ruido.\n\n");
+            sb.Append("Esta noche hay DOS salidas abiertas (las demás están bloqueadas):\n");
+            foreach (var e in run.Exits)
+            {
+                if (!e.Open) continue;
+                var a = HouseArea.Get(e.Area);
+                if (e.Front)
+                {
+                    var st = run.Station;
+                    var stArea = st != null ? HouseArea.Get(st.Area) : null;
+                    sb.Append($"• PUERTA PRINCIPAL (planta baja): un candado de 3 números (cada número está en un papel como este, en pisos distintos), ");
+                    sb.Append($"un seguro que se abre al poner 2 {st?.PartsName} en la {st?.Name.ToLower()} ({stArea?.Name}) y la llave.\n");
+                }
+                else sb.Append($"• {e.Name.ToUpper()} ({a?.Name}): necesita {e.How}. Están repartidos por toda la casa.\n");
+            }
+            sb.Append("\n").Append(EscapeRun.HintFor(run.ClownId)).Append("\n\n");
+            sb.Append($"Tienes {EscapeRun.StartLives} noches. Si te atrapa, despiertas en la noche siguiente y el payaso se vuelve más fuerte, pero lo que ya hiciste se queda.");
+            return sb.ToString();
         }
 
         public static string DigitText(ClueState c)

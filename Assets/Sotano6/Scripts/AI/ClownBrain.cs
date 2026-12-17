@@ -416,7 +416,11 @@ namespace Sotano6.AI
 
             float range = profile.sightRange;
             if (_player.FlashlightOn) range += profile.flashlightBonus;
-            else if (_player.IsCrouching) range *= 0.5f;
+            else
+            {
+                range *= profile.darkSightMul;
+                if (_player.IsCrouching) range *= 0.5f;
+            }
             if (dist > range) return false;
 
             bool veryClose = dist < 2.5f;
@@ -441,7 +445,7 @@ namespace Sotano6.AI
         void HandleNoise(Vector3 pos, float radius, object source)
         {
             if (_layout == null) return;
-            if (Flat(pos - transform.position).magnitude > radius) return;
+            if (Flat(pos - transform.position).magnitude > radius * profile.hearingMul) return;
             // Un jadeo dentro de un casillero delata el escondite.
             if (source is HidingSpot spot)
             {

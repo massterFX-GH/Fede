@@ -20,7 +20,8 @@ namespace Sotano6.Escape
     /// <summary>Todo lo que se sortea y se recuerda durante una noche en la casa.</summary>
     public class EscapeRun
     {
-        public const int StartLives = 3;
+        /// <summary>Noches para escapar: cada vez que te atrapa empieza la siguiente (como en los días de Granny).</summary>
+        public const int StartLives = 5;
         public const string FrontKey = "llave_principal";
 
         public CharacterDef Character;
@@ -44,6 +45,34 @@ namespace Sotano6.Escape
         public string Code = "";
         public bool CodeOpen;
         public bool IntroRead;
+
+        // Salidas de la noche (ver EscapeExits).
+        public readonly List<ExitState> Exits = new List<ExitState>();
+        public string ExitUsed;
+        /// <summary>Reto del día: la misma casa para todos ese día.</summary>
+        public bool Daily;
+        public string DailyKey;
+        public bool NewRecord;
+        public bool NewEnding;
+
+        /// <summary>Noche actual (1 a 5).</summary>
+        public int NightNumber => Mathf.Clamp(StartLives - Lives + 1, 1, StartLives);
+
+        public ExitState Exit(string id)
+        {
+            foreach (var e in Exits) if (e.Id == id) return e;
+            return null;
+        }
+
+        /// <summary>La puerta principal está abierta esta noche (si no hay datos de salidas, sí).</summary>
+        public bool FrontOpen
+        {
+            get
+            {
+                var e = Exit(EscapeExits.Front);
+                return e == null || e.Open;
+            }
+        }
 
         public int HeldCount
         {
@@ -71,16 +100,16 @@ namespace Sotano6.Escape
         /// <remarks>Para el demo solo van los 3 payasos con modelo (Duffy, Mini Mini y Beta); Dindon y Colorín vuelven después.</remarks>
         public static string[] ClownPool => new[] { "Duffy", "MiniMini", "Beta" };
 
-        /// <summary>Pista al empezar: avisa qué payaso anda suelto sin decir su nombre.</summary>
+        /// <summary>La regla del payaso de la noche: cambia cómo hay que jugar.</summary>
         public static string HintFor(string clownId)
         {
             switch (clownId)
             {
-                case "MiniMini": return "Alguien te llama con la voz de un amigo… no le hagas caso";
+                case "MiniMini": return "Mini Mini VE EN LA OSCURIDAD: apagar la linterna no te esconde. Y a veces imita la voz de un amigo… no le hagas caso.";
+                case "Beta": return "Beta PONE TRAMPAS de globos por la casa: si revientas uno, te escucha. En la oscuridad le cuesta verte.";
                 case "Dindon": return "Algo aparece y desaparece por los pasillos";
                 case "Colorin": return "Hay globos por la casa. Si revientan, te va a oír";
-                case "Beta": return "Unos ojos morados te vigilan desde lo alto";
-                default: return "Se oyen pasos pesados y una risa grave";
+                default: return "Duffy TIENE OÍDO FINO: te oye desde muy lejos. Camina despacio y agáchate. En la oscuridad le cuesta verte.";
             }
         }
     }
