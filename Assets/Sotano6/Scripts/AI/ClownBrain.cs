@@ -433,7 +433,8 @@ namespace Sotano6.AI
 
             if (Physics.Raycast(eye, toPlayer / dist, out var hit, dist + 0.5f, ~0, QueryTriggerInteraction.Ignore))
                 return hit.collider.GetComponentInParent<PlayerController>() == _player;
-            return false;
+            // El rayo no choca con el CharacterController del jugador: si nada se interpone, sí lo ve.
+            return true;
         }
 
         bool IsVisibleToPlayer() => PlayerCouldSee(transform.position + Vector3.up * profile.eyeHeight * profile.scale * 0.8f);

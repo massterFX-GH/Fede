@@ -38,13 +38,17 @@ namespace Sotano6.AI
 
         void Start()
         {
-            _blinkPhase = Random.value * 4.3f;
             var p = _brain != null ? _brain.profile : null;
             string id = p != null ? p.displayName.ToLowerInvariant() : "";
             _color = id.Contains("mini") ? new Color(0.75f, 1f, 0.2f)
                    : id.Contains("beta") ? new Color(1f, 0.55f, 0.08f)
                    : new Color(1f, 0.12f, 0.05f);
             _k = p != null ? Mathf.Max(0.4f, p.modelHeight * p.scale / 1.8f) : 1f;
+            // Ajuste por modelo (medido en Play): Mini Mini tiene los ojos más separados y su hueso de cabeza es la mandíbula;
+            // en Beta el hueso de la cabeza queda más arriba de los ojos.
+            if (id.Contains("mini")) spread = 0.05f;
+            else if (id.Contains("beta")) up = -0.02f;
+            _blinkPhase = Random.Range(0f, 4.3f);
 
             var shader = Shader.Find("Universal Render Pipeline/Unlit");
             if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
@@ -57,7 +61,7 @@ namespace Sotano6.AI
             _glow = lg.AddComponent<Light>();
             _glow.type = LightType.Point;
             _glow.color = _color;
-            _glow.range = 1.6f * _k;
+            _glow.range = (id.Contains("mini") ? 0.9f : 1.6f) * _k; // en Mini Mini la luz verde manchaba la cara
             _glow.intensity = 0f;
             _glow.shadows = LightShadows.None;
             _glow.renderMode = LightRenderMode.ForceVertex;
@@ -101,12 +105,12 @@ namespace Sotano6.AI
 
             // Parpadeo: de vez en cuando se apagan un instante.
             float blink = Mathf.Repeat(Time.time + _blinkPhase, 4.3f) < 0.12f ? 0.05f : 1f;
-            float hdr = Mathf.Lerp(0.6f, 7f, Mathf.Clamp01(_level)) * Mathf.Max(1f, _level) * blink;
+            float hdr = Mathf.Lerp(0.5f, 4f, Mathf.Clamp01(_level)) * Mathf.Max(1f, _level) * blink;
             var c = _color * hdr;
             c.a = 1f;
             if (_mat.HasProperty("_BaseColor")) _mat.SetColor("_BaseColor", c);
             else _mat.color = c;
-            _glow.intensity = _level > 0.5f ? (_level - 0.5f) * 1.2f * blink : 0f;
+            _glow.intensity = _level > 0.5f ? (_level - 0.5f) * 0.6f * blink : 0f;
 
             // Posición: en la cara, siguiendo el hueso de la cabeza si lo hay.
             var fwd = transform.forward;
@@ -121,7 +125,7 @@ namespace Sotano6.AI
             }
             _left.position = basePos - right * spread * _k;
             _right.position = basePos + right * spread * _k;
-            _glow.transform.position = basePos + fwd * 0.08f * _k;
+            _glow.transform.position = basePos + fwd * 0.35f * _k;
         }
     }
 }

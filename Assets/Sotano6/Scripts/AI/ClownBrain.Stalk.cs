@@ -27,6 +27,7 @@ namespace Sotano6.AI
         float _lungeMul = 1f;
         float _lastSpotted = -999f;
         ClownEyes _eyes;
+        readonly System.Collections.Generic.List<Vector2Int> _stalkPath = new System.Collections.Generic.List<Vector2Int>();
 
         /// <summary>Está quieto acechando (o yendo a su rincón).</summary>
         public bool Stalking => Current == State.Stalk;
@@ -179,14 +180,21 @@ namespace Sotano6.AI
                 }
 
                 float score = Random.value * 0.8f;
-                score += Mathf.Min(LightDistance(cell), 3) * 0.6f;           // oscuro
+                score += Mathf.Min(LightDistance(cell), 3) * 0.9f;           // oscuro
                 int open = DirUtil.Count(_layout.Open[x, y]);
                 if (open <= 2) score += 1f;                                 // esquina, pasillo o puerta
                 if (!_layout.Room[x, y]) score += 0.4f;
                 if (cornerSeen) score += 1.5f;                              // que lo puedas ver
                 var to = bestCorner + Vector3.up * 1.4f - head;
                 if (Vector3.Angle(look, to) < 40f) score -= 1.2f;           // no llegar justo enfrente de ti
-                if (score > best) { best = score; spot = bestCorner; found = true; }
+                if (score <= best) continue;
+                // Que el camino a su rincón no pase junto al jugador (si no, lo ve al pasar y se arruina el acecho).
+                if (!GridPath.Find(_layout, myCell, cell, _stalkPath)) continue;
+                bool nearPlayer = false;
+                foreach (var pc in _stalkPath)
+                    if (fromPlayer[pc.x, pc.y] < 2) { nearPlayer = true; break; }
+                if (nearPlayer) continue;
+                best = score; spot = bestCorner; found = true;
             }
             return found;
         }
