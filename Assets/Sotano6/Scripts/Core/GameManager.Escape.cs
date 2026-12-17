@@ -426,8 +426,11 @@ namespace Sotano6.Core
             var arrivalWorld = pos + AreaUp(toArea.Id);
             bool intoYours = _escapeArea != null && toArea.Id == _escapeArea.Id;
 
-            if (intoYours && !c.TravelHurry && waited < 12f &&
-                Vector3.Distance(_player.transform.position, arrivalWorld) < 7f)
+            // Sin prisa espera (hasta 12 s) si estás a menos de 10 m de la llegada. Con prisa (te viene siguiendo)
+            // solo se detiene 2 s si estás encima de la llegada: se le oye y te da chance de moverte.
+            float nearArrival = Vector3.Distance(_player.transform.position, arrivalWorld);
+            bool holdBack = c.TravelHurry ? nearArrival < 4f && waited < 2f : nearArrival < 10f && waited < 12f;
+            if (intoYours && holdBack)
             {
                 if (waited <= 0f)
                 {

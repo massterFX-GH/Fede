@@ -247,12 +247,18 @@ namespace Sotano6.Escape
             {
                 var to = HouseArea.Get(link.ToArea);
                 var p = SidePoint(link.Cell, link.Side, area, ox, oy, cp);
-                Fill(new Rect(p.x - 7, p.y - 7, 14, 14), new Color(0.15f, 0.35f, 0.75f));
+                bool chalk = link.Style == LinkStyle.ChalkDoor;
+                // La puerta de gis se marca como un garabato blanco, distinto de las escaleras.
+                var linkCol = chalk ? new Color(0.55f, 0.55f, 0.52f) : new Color(0.15f, 0.35f, 0.75f);
+                Fill(new Rect(p.x - 7, p.y - 7, 14, 14), linkCol);
+                if (chalk) Fill(new Rect(p.x - 4, p.y - 4, 8, 8), new Color(0.97f, 0.97f, 0.93f));
                 var st = new GUIStyle(_mapTiny);
-                st.normal.textColor = new Color(0.1f, 0.25f, 0.6f);
+                st.normal.textColor = chalk ? new Color(0.3f, 0.3f, 0.28f) : new Color(0.1f, 0.25f, 0.6f);
                 // Que la etiqueta no se salga del plano (tapaba la lista de zonas).
                 float lx0 = Mathf.Clamp(p.x - 60, mapR.x, mapR.xMax - 120);
-                GUI.Label(new Rect(lx0, p.y + 6, 120, 30), "→ " + (to != null ? to.Name : link.ToArea), st);
+                string label = chalk ? (link.ToArea == HouseArea.Backrooms ? "Puerta de gis" : "Puerta de gis → casa")
+                    : "→ " + (to != null ? to.Name : link.ToArea);
+                GUI.Label(new Rect(lx0, p.y + 6, 120, 30), label, st);
             }
             // Salidas de esta zona: rojas si están abiertas esta noche, grises si están bloqueadas.
             foreach (var ex in run.Exits)
@@ -271,7 +277,11 @@ namespace Sotano6.Escape
                 var sp = run.Station.Position;
                 float sx = ox + sp.x / FloorBuilder.CellSize * cp, sy = oy + (area.Height - sp.z / FloorBuilder.CellSize) * cp;
                 Fill(new Rect(sx - 8, sy - 8, 16, 16), run.Station.Color);
-                GUI.Label(new Rect(sx - 70, sy + 8, 140, 30), run.Station.Name, _mapTiny);
+                // El nombre (p. ej. "Caja de fusibles") va en un renglón y no se sale del plano.
+                var stName = new GUIStyle(_mapTiny) { wordWrap = false, alignment = TextAnchor.UpperCenter, clipping = TextClipping.Overflow };
+                float nameW = Mathf.Max(140f, stName.CalcSize(new GUIContent(run.Station.Name)).x + 8f);
+                float nx = Mathf.Clamp(sx - nameW / 2f, mapR.x, mapR.xMax - nameW);
+                GUI.Label(new Rect(nx, sy + 8, nameW, 22), run.Station.Name, stName);
             }
             // Tú.
             var pl = gm.Player;
