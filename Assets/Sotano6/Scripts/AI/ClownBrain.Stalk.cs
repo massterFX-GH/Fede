@@ -10,7 +10,8 @@ namespace Sotano6.AI
     /// - De vez en cuando el payaso deja de patrullar y se va a un rincón oscuro cerca del jugador
     ///   (una esquina, junto a una puerta o un pasillo), donde se le pueda alcanzar a ver, y se queda quieto
     ///   mirando, con los ojos brillando (<see cref="ClownEyes"/>).
-    /// - Si te ve, o te acercas demasiado, suena un golpe estridente y se lanza hacia ti más rápido unos segundos.
+    /// - Si te ve, o te acercas demasiado, suena un golpe estridente y va hacia ti caminando; si te sigue viendo
+    ///   más de 2 s, camina rápido (ver ChaseWalkSpeed).
     /// </summary>
     public partial class ClownBrain
     {
@@ -23,8 +24,6 @@ namespace Sotano6.AI
         float _stalkFor;
         bool _stalkArrived;
         bool _stalkSeenByPlayer;
-        float _lungeUntil;
-        float _lungeMul = 1f;
         float _lastSpotted = -999f;
         ClownEyes _eyes;
         readonly System.Collections.Generic.List<Vector2Int> _stalkPath = new System.Collections.Generic.List<Vector2Int>();
@@ -34,7 +33,30 @@ namespace Sotano6.AI
         /// <summary>Ya llegó a su rincón y está quieto mirando.</summary>
         public bool StalkingStill => Current == State.Stalk && _stalkArrived;
 
-        float LungeMul => Time.time < _lungeUntil ? _lungeMul : 1f;
+        float _seenFor;
+        float _unseenFor;
+        bool _fastChase;
+
+        /// <summary>Ya te vio más de 2 s seguidos: camina rápido hasta perderte.</summary>
+        public bool FastChase => _fastChase;
+
+        /// <summary>Persecución caminando: lento al principio y rápido tras verte 2 s seguidos (sin correr ni gatear).</summary>
+        float ChaseWalkSpeed => _fastChase ? profile.chaseSpeed * 0.8f : profile.investigateSpeed * 0.85f;
+
+        void TickSeenTimer(bool sees)
+        {
+            if (sees)
+            {
+                _seenFor += Time.deltaTime;
+                _unseenFor = 0f;
+            }
+            else
+            {
+                _unseenFor += Time.deltaTime;
+                if (_unseenFor > 1f) _seenFor = 0f;
+            }
+            if (_seenFor > 2f && Current == State.Chase) _fastChase = true;
+        }
 
         void InitStalk()
         {
@@ -125,8 +147,6 @@ namespace Sotano6.AI
         /// </summary>
         void OnSpotted(bool fromStalk)
         {
-            _lungeMul = fromStalk ? 1.4f : 1.25f;
-            _lungeUntil = Time.time + (fromStalk ? 2.5f : 1.8f);
             if (_eyes != null) _eyes.Flare();
 
             if (Time.time - _lastSpotted > 6f)

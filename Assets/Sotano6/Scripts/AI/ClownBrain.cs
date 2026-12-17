@@ -86,6 +86,7 @@ namespace Sotano6.AI
             bool sees = CanSeePlayer();
             // Mientras se mete a su rincón va sigiloso: solo se lanza si estás cerca (TickStalk lo revisa).
             if (sees && Current == State.Stalk && !_stalkArrived) sees = false;
+            TickSeenTimer(sees);
             if (sees)
             {
                 var pos = _player.transform.position;
@@ -128,6 +129,7 @@ namespace Sotano6.AI
         void SetState(State s)
         {
             if (Current == s) return;
+            if (s != State.Chase) _fastChase = false;
             Current = s;
             _stateTimer = 0f;
             _repathTimer = 0f;
@@ -271,7 +273,8 @@ namespace Sotano6.AI
                 return;
             }
 
-            float speed = profile.chaseSpeed * SpeedMul * LungeMul;
+            // Pedido del usuario: aunque te vea camina lento; si te ve más de 2 s seguidos, camina rápido.
+            float speed = ChaseWalkSpeed * SpeedMul;
             var flatDist = Flat(_player.transform.position - transform.position).magnitude;
             if (sees && flatDist < 7f)
             {
@@ -496,7 +499,7 @@ namespace Sotano6.AI
         {
             bool stalkWalk = Current == State.Stalk && !_stalkArrived;
             bool moving = Current == State.Chase || Current == State.Patrol || Current == State.Search || Current == State.Suspicious || stalkWalk;
-            bool chase = Current == State.Chase;
+            bool chase = Current == State.Chase && _fastChase;
 
             // Tararea, cascabeles o risa lejana de vez en cuando mientras patrulla: se le oye antes de verlo.
             if (Current == State.Patrol || Current == State.Search)

@@ -212,12 +212,13 @@ namespace Sotano6.AI
             _speed = Mathf.Lerp(_speed, instant, 1f - Mathf.Exp(-dt * 8f));
 
             float targetMove = Mathf.InverseLerp(0.15f, walkReference * 0.6f, _speed);
-            float targetRun = Mathf.InverseLerp(walkReference * 1.1f, runReference * 0.85f, _speed);
+            // Pedido del usuario: siempre caminando (nada de correr ni gatear); rápido = caminar más rápido.
+            float targetRun = 0f;
             _moveBlend = Mathf.MoveTowards(_moveBlend, targetMove, dt * 4f);
             _walkRunBlend = Mathf.MoveTowards(_walkRunBlend, targetRun, dt * 3f);
 
             // Velocidad de reproducción acorde a la velocidad real, para que no "patine".
-            float walkRate = Mathf.Clamp(_speed / walkReference, 0.6f, 1.6f);
+            float walkRate = Mathf.Clamp(_speed / walkReference, 0.6f, 2.3f);
             float runRate = Mathf.Clamp(_speed / runReference, 0.7f, 1.6f);
             _playables[(int)Role.Walk].SetSpeed(walkRate);
             _playables[(int)Role.Run].SetSpeed(runRate);
