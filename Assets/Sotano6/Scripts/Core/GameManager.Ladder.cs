@@ -78,10 +78,25 @@ namespace Sotano6.Core
             // Lo que tape la escalera desde ahí (pérgola, muro de la terraza, árboles) se esconde durante la escena.
             var hidden = new List<Renderer>();
             var ladderRoot = _fireLadder.transform;
+            // Lo que se ve en el cuadro (desde donde empieza y donde acaba el acercamiento).
+            var planesA = GeometryUtility.CalculateFrustumPlanes(cam);
+            camGo.transform.position = from + (at - from).normalized * 1.5f;
+            var planesB = GeometryUtility.CalculateFrustumPlanes(cam);
+            camGo.transform.position = from;
             foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
             {
                 if (r == null || !r.enabled || r.transform.IsChildOf(ladderRoot)) continue;
                 var b = r.bounds;
+                // Las vigas, postes y vidrio de la pérgola que crucen el cuadro, entre la cámara y la fachada.
+                string n = r.gameObject.name;
+                if ((n.StartsWith("Viga") || n.StartsWith("Poste") || n.StartsWith("Vidrio")) && b.center.z > 20.3f
+                    && (b.center - from).sqrMagnitude < 30f * 30f
+                    && (GeometryUtility.TestPlanesAABB(planesA, b) || GeometryUtility.TestPlanesAABB(planesB, b)))
+                {
+                    r.enabled = false;
+                    hidden.Add(r);
+                    continue;
+                }
                 // Ni el piso, ni mallas enormes (muros combinados: esconderlas dejaría ver el vacío), ni donde está la cámara.
                 if (b.max.y < 0.25f || b.size.magnitude > 14f || b.Contains(from)) continue;
                 for (float y = 0.3f; y <= 7.5f; y += 0.6f)
@@ -104,6 +119,11 @@ namespace Sotano6.Core
             spot.intensity = 3f;
             spot.color = new Color(0.8f, 0.85f, 1f);
 
+            // Sin barra de batería ni avisos encima de la escena.
+            var gameUi = FindAnyObjectByType<GameUI>();
+            bool uiWasOn = gameUi != null && gameUi.enabled;
+            if (gameUi != null) gameUi.enabled = false;
+
             float t = 0f;
             bool dropped = false;
             while (t < 3.6f)
@@ -116,6 +136,7 @@ namespace Sotano6.Core
             }
             Destroy(camGo);
             foreach (var r in hidden) if (r != null) r.enabled = true;
+            if (gameUi != null) gameUi.enabled = uiWasOn;
             if (State == GameState.Transition) State = prevState;
             _player.enabled = true;
             _escapeCutscene = false;
