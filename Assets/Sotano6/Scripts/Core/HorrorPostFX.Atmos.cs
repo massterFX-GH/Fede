@@ -21,7 +21,7 @@ namespace Sotano6.Core
         float _spotted;          // 1 al verte, baja a 0
         float _shakeSeed;
         bool _subscribed;
-        Renderer _beam;
+        GameObject _beam;
         Material _beamMat;
         readonly List<Light> _lights = new List<Light>();
         float _lightsRefresh, _flickerTick;
@@ -81,86 +81,70 @@ namespace Sotano6.Core
         }
 
         // ---------- Haz de la linterna ----------
+        // Varios discos suaves a lo largo del haz (la linterna va pegada a la cámara, así que siempre se ven de
+        // frente): se suman como un brillo de polvo en el aire, sin el aro que deja un cono visto desde su punta.
+
+        readonly float[] BeamDist = { 0.9f, 1.7f, 2.7f, 4.0f, 5.6f };
+        Transform[] _beamDiscs;
 
         void UpdateBeam(GameManager gm, bool playing)
         {
             var flash = playing ? gm.Player.Flashlight : null;
             if (flash == null)
             {
-                if (_beam != null) _beam.enabled = false;
+                if (_beam != null) _beam.SetActive(false);
                 return;
             }
             if (_beam == null) BuildBeam(flash);
             bool on = flash.enabled && flash.intensity > 0.05f && !gm.Player.IsHidden;
-            _beam.enabled = on;
+            _beam.SetActive(on);
             if (!on) return;
             // Más niebla = haz más visible. Con poca batería se apaga un poco.
             float fog = RenderSettings.fog ? Mathf.Clamp01(RenderSettings.fogDensity / 0.04f) : 0.2f;
-            float a = Mathf.Lerp(0.035f, 0.09f, fog) * Mathf.Clamp01(gm.Player.Battery * 3f);
+            float a = Mathf.Lerp(0.022f, 0.05f, fog) * Mathf.Clamp01(gm.Player.Battery * 3f);
             var c = flash.color;
             c.a = a;
             if (_beamMat.HasProperty("_BaseColor")) _beamMat.SetColor("_BaseColor", c);
             _beamMat.color = c;
-            float len = Mathf.Min(flash.range, 7f);
-            float rad = Mathf.Tan(flash.spotAngle * 0.5f * Mathf.Deg2Rad) * len;
-            _beam.transform.localScale = new Vector3(rad, rad, len);
+            float tan = Mathf.Tan(flash.spotAngle * 0.5f * Mathf.Deg2Rad);
+            for (int i = 0; i < _beamDiscs.Length; i++)
+            {
+                float d = Mathf.Min(BeamDist[i], flash.range * 0.8f);
+                _beamDiscs[i].localPosition = new Vector3(0f, 0f, d);
+                float r = tan * d * 1.1f;
+                _beamDiscs[i].localScale = new Vector3(r * 2f, r * 2f, 1f);
+            }
         }
 
         void BuildBeam(Light flash)
         {
             var go = new GameObject("Haz de linterna");
             go.transform.SetParent(flash.transform, false);
-            go.transform.localPosition = new Vector3(0f, 0f, 0.15f);
-            go.AddComponent<MeshFilter>().sharedMesh = ConeMesh();
-            var r = go.AddComponent<MeshRenderer>();
-            _beamMat = new Material(SurfaceMaterials.Additive("beam", new Color(1f, 0.95f, 0.85f, 0.06f), BeamTexture()));
-            r.sharedMaterial = _beamMat;
-            r.shadowCastingMode = ShadowCastingMode.Off;
-            r.receiveShadows = false;
-            _beam = r;
+            _beamMat = new Material(SurfaceMaterials.Additive("beam", new Color(1f, 0.95f, 0.85f, 0.04f), SurfaceMaterials.SoftDot));
+            var quad = QuadMesh();
+            _beamDiscs = new Transform[BeamDist.Length];
+            for (int i = 0; i < BeamDist.Length; i++)
+            {
+                var d = new GameObject("Disco " + i);
+                d.transform.SetParent(go.transform, false);
+                d.AddComponent<MeshFilter>().sharedMesh = quad;
+                var r = d.AddComponent<MeshRenderer>();
+                r.sharedMaterial = _beamMat;
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                r.receiveShadows = false;
+                _beamDiscs[i] = d.transform;
+            }
+            _beam = go;
         }
 
-        /// <summary>Cono abierto de radio 1 y largo 1 (se escala); la textura se desvanece hacia la punta lejana.</summary>
-        static Mesh ConeMesh()
+        static Mesh QuadMesh()
         {
-            const int seg = 20;
-            var v = new List<Vector3>();
-            var uv = new List<Vector2>();
-            var tris = new List<int>();
-            for (int i = 0; i <= seg; i++)
-            {
-                float a = i / (float)seg * Mathf.PI * 2f;
-                var dir = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
-                v.Add(dir * 0.02f); uv.Add(new Vector2(i / (float)seg, 0f));
-                v.Add(dir + Vector3.forward); uv.Add(new Vector2(i / (float)seg, 1f));
-            }
-            for (int i = 0; i < seg; i++)
-            {
-                int a = i * 2;
-                tris.AddRange(new[] { a, a + 1, a + 2, a + 2, a + 1, a + 3 });
-                tris.AddRange(new[] { a, a + 2, a + 1, a + 2, a + 3, a + 1 }); // dos caras: se ve desde dentro
-            }
-            var m = new Mesh { name = "S6_BeamCone" };
-            m.SetVertices(v);
-            m.SetUVs(0, uv);
-            m.SetTriangles(tris, 0);
+            var m = new Mesh { name = "S6_BeamDisc" };
+            m.SetVertices(new[] { new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, -0.5f, 0f), new Vector3(0.5f, 0.5f, 0f), new Vector3(-0.5f, 0.5f, 0f) });
+            m.SetUVs(0, new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) });
+            m.SetTriangles(new[] { 0, 2, 1, 0, 3, 2, 0, 1, 2, 0, 2, 3 }, 0);
             m.RecalculateBounds();
             return m;
-        }
-
-        static Texture2D BeamTexture()
-        {
-            const int w = 8, h = 64;
-            var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = "S6_Beam", wrapMode = TextureWrapMode.Clamp };
-            for (int y = 0; y < h; y++)
-            {
-                float f = y / (h - 1f);
-                // Tenue junto a la lente (para no tapar la vista), más denso a 1-2 m y se pierde al fondo.
-                float a = Mathf.SmoothStep(0f, 1f, f * 5f) * (1f - f) * (1f - f);
-                for (int x = 0; x < w; x++) t.SetPixel(x, y, new Color(1f, 1f, 1f, a));
-            }
-            t.Apply();
-            return t;
         }
 
         // ---------- Lámparas que parpadean cerca del payaso ----------
@@ -245,11 +229,6 @@ namespace Sotano6.Core
             GUI.color = new Color(1f, 1f, 1f, 0.06f + 0.04f * Mathf.PerlinNoise(Time.time * 7f, 0f));
             GUI.DrawTexture(new Rect(0, y, w, h * 0.05f), Texture2D.whiteTexture);
             GUI.color = old;
-            // Hora de grabación, como en las cámaras viejas.
-            var st = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(h * 0.03f), fontStyle = FontStyle.Bold, alignment = TextAnchor.LowerRight };
-            st.normal.textColor = new Color(1f, 1f, 1f, 0.8f);
-            var t = System.TimeSpan.FromSeconds(Time.time);
-            GUI.Label(new Rect(0, 0, w - h * 0.04f, h - h * 0.17f), $"PLAY ▶  {3 + t.Hours:00}:{t.Minutes:00}:{t.Seconds:00}  AM", st);
         }
     }
 

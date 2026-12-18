@@ -128,7 +128,7 @@ namespace Sotano6.Core
             _player.AddBattery(-1f);
             _player.AddBattery(EscapeDifficulty.Battery(diff));
             Progress.RunStarted(run);
-            Tutorial.Begin(run);
+            Sotano6.Escape.Tutorial.Begin(run);
             MenuBackdrop.Shuffle();
 
             EscapeBuildHouse();
@@ -866,7 +866,7 @@ namespace Sotano6.Core
             run.Lives--;
             run.Catches++;
             Progress.Caught();
-            Tutorial.OnCaught();
+            Sotano6.Escape.Tutorial.OnCaught();
 
             yield return new WaitForSecondsRealtime(2.2f);
             if (run.Lives <= 0)
