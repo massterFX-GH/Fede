@@ -20,6 +20,8 @@ namespace Sotano6.Escape
     /// <summary>Todo lo que se sortea y se recuerda durante una noche en la casa.</summary>
     public class EscapeRun
     {
+        /// <summary>Pistas de la historia tiradas en la casa esta noche (StoryAlbum).</summary>
+        public readonly List<StoryDrop> Story = new List<StoryDrop>();
         /// <summary>Noches para escapar: cada vez que te atrapa empieza la siguiente (como en los días de Granny).</summary>
         public const int StartLives = 5;
         public const string FrontKey = "llave_principal";

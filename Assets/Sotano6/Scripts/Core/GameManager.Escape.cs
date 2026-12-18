@@ -110,10 +110,13 @@ namespace Sotano6.Core
             EscapePuzzles.Setup(run, rng, area, introPos);
             // La palanca de la escalera de bomberos: en cualquier zona menos la azotea.
             EscapePlaceLever(rng, null);
+            // Pistas de la historia para el álbum (las que aún no tienes).
+            StoryAlbum.Setup(run, rng);
 
             _escapeBusy = false;
             _escapeSawBackrooms = false;
             EscapeResetScares();
+            EscapeResetTraps();
             _escapeUpstairsTimer = 10f;
 
             Characters.Apply(_player, character);
@@ -697,6 +700,7 @@ namespace Sotano6.Core
                     EscapeRun.HintFor(_escapeRun.ClownId));
             }
             if (!EscapeTimeStopped) EscapeTickScares();
+            if (!EscapeTimeStopped) EscapeTickHiding();
 
             // Subir o bajar caminando: la zona cambia en cuanto pisas el otro piso.
             if (_escapeArea != null && HouseArea.IsHouse(_escapeArea.Id) && !_escapeBusy)

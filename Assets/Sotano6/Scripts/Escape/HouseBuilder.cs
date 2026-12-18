@@ -123,6 +123,7 @@ namespace Sotano6.Escape
             foreach (var it in run.Items)
                 if (it.Area == area.Id && !it.Held && !it.Used) SpawnItem(it, root);
             EscapePuzzles.Spawn(run, area, root);
+            StoryAlbum.Spawn(run, area, root);
             // Nada enfrente de las puertas (puerta de gis, salidas, pasos y puertas entre cuartos). Va al final,
             // después de cualquier paso que acomode muebles.
             ClearDoorways(area, run, root, built);
@@ -290,8 +291,42 @@ namespace Sotano6.Escape
                 (slots[next], slots[pick]) = (slots[pick], slots[next]);
                 var (cell, side) = slots[next++];
                 AgainstWall(cell, side, 0f, out var pos, out var rot);
-                HouseFurniture.Create(p, parent, pos, rot);
+                var made = HouseFurniture.Create(p, parent, pos, rot);
+                if (p == HouseProp.FedeBed && made != null) BedHidingSpot(made, built);
             }
+        }
+
+        /// <summary>Debajo de la cama también te puedes esconder (y el payaso también se agacha a revisar).</summary>
+        static void BedHidingSpot(GameObject bed, BuiltFloor built)
+        {
+            var rs = bed.GetComponentsInChildren<Renderer>();
+            if (rs.Length == 0) return;
+            var b = rs[0].bounds;
+            foreach (var r in rs) b.Encapsulate(r.bounds);
+            var fwd = bed.transform.forward;
+            // Qué tan lejos llega la cama hacia el cuarto, desde donde está pegada a la pared.
+            float reach = Mathf.Abs(Vector3.Dot(b.extents, new Vector3(Mathf.Abs(fwd.x), 0f, Mathf.Abs(fwd.z))));
+            var floorY = bed.transform.position.y;
+
+            var hit = new GameObject("Debajo de la cama");
+            hit.transform.SetParent(bed.transform, true);
+            hit.transform.position = new Vector3(b.center.x, floorY + 0.25f, b.center.z);
+            hit.transform.rotation = bed.transform.rotation;
+            var box = hit.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            // La caja va en coordenadas del objeto: si la cama está girada, se ajusta el tamaño.
+            var local = bed.transform.InverseTransformVector(b.size);
+            box.size = new Vector3(Mathf.Abs(local.x) * 0.9f, 0.5f / Mathf.Max(0.01f, bed.transform.lossyScale.y), Mathf.Abs(local.z) * 0.9f);
+
+            var view = new GameObject("Vista").transform;
+            view.SetParent(hit.transform, true);
+            view.position = new Vector3(b.center.x, floorY + 0.2f, b.center.z) + fwd * (reach - 0.25f);
+            view.rotation = Quaternion.LookRotation(fwd);
+
+            var spot = hit.AddComponent<HidingSpot>();
+            spot.viewPoint = view;
+            spot.prompt = "Esconderse bajo la cama";
+            built.HidingSpots.Add(spot);
         }
 
         static int HidingCount(RoomType t)

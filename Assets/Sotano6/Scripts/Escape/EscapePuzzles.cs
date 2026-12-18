@@ -161,7 +161,7 @@ namespace Sotano6.Escape
             }
         }
 
-        static string CellKey(string area, Vector2Int c) => area + ":" + c.x + "," + c.y;
+        public static string CellKey(string area, Vector2Int c) => area + ":" + c.x + "," + c.y;
 
         /// <summary>
         /// Un punto en un cuarto de la zona (no pasillos si se puede), en una celda donde no haya otra cosa

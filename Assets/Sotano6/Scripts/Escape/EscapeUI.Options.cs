@@ -1,0 +1,190 @@
+using Sotano6.Core;
+using UnityEngine;
+
+namespace Sotano6.Escape
+{
+    /// <summary>
+    /// Opciones (sensibilidad, brillo, subtítulos, vibración, idioma), el Álbum de pistas de la historia,
+    /// la pista recién recogida y los subtítulos de sonidos.
+    /// </summary>
+    public partial class EscapeUI
+    {
+        enum Panel { None, Options, Album }
+
+        Panel _panel;
+        StoryPiece _albumOpen;
+        StoryPiece _reading;
+        float _readingUntil;
+        Vector2 _albumScroll;
+
+        /// <summary>Muestra una pista recién recogida unos segundos arriba de la pantalla (sin pausar).</summary>
+        public static void ShowStory(StoryPiece piece)
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || piece == null) return;
+            var ui = Ensure(gm);
+            ui._reading = piece;
+            ui._readingUntil = Time.unscaledTime + 9f;
+        }
+
+        /// <summary>Botones de Opciones y Álbum (arriba a la derecha) en la pantalla de selección y en pausa.</summary>
+        void DrawCornerButtons(float w, float h, bool select)
+        {
+            var st = new GUIStyle(_button) { fontSize = 18 };
+            // En la selección van abajo a la izquierda (arriba está el título); en pausa, arriba a la derecha.
+            var opt = select ? new Rect(24, h - 104, 240, 32) : new Rect(w - 150f, 16, 134, 38);
+            if (GUI.Button(opt, Loc.T("Opciones"), st)) _panel = Panel.Options;
+            if (select && GUI.Button(new Rect(24, h - 66, 240, 32), Loc.F("Álbum {0}/{1}", StoryAlbum.FoundCount, StoryAlbum.All.Length), st))
+            {
+                _panel = Panel.Album;
+                _albumOpen = null;
+            }
+        }
+
+        bool DrawPanel(float w, float h)
+        {
+            if (_panel == Panel.None) return false;
+            Fill(new Rect(0, 0, w, h), new Color(0f, 0f, 0f, 0.86f));
+            var box = new Rect(w / 2 - 330, 60, 660, h - 120);
+            Fill(box, new Color(0.08f, 0.06f, 0.08f, 1f));
+            if (_panel == Panel.Options) DrawOptions(box);
+            else DrawAlbum(box);
+            if (GUI.Button(new Rect(box.xMax - 150, box.yMax - 56, 136, 44), Loc.T("Cerrar"), new GUIStyle(_button) { fontSize = 20 }))
+            {
+                if (_panel == Panel.Album && _albumOpen != null) _albumOpen = null;
+                else _panel = Panel.None;
+            }
+            return true;
+        }
+
+        void DrawOptions(Rect box)
+        {
+            GUI.Label(new Rect(box.x, box.y + 12, box.width, 50), Loc.T("OPCIONES"), _big);
+            float x = box.x + 40, y = box.y + 90, lw = 230, sw = box.width - lw - 120;
+            var lab = new GUIStyle(_label) { fontSize = 20 };
+
+            GUI.Label(new Rect(x, y, lw, 30), Loc.T("Sensibilidad de la vista"), lab);
+            GameOptions.Sensitivity = GUI.HorizontalSlider(new Rect(x + lw, y + 10, sw, 20), GameOptions.Sensitivity, 0.25f, 2.5f);
+            GUI.Label(new Rect(x + lw + sw + 10, y, 60, 30), GameOptions.Sensitivity.ToString("0.0") + "×", _small);
+            y += 56;
+
+            GUI.Label(new Rect(x, y, lw, 30), Loc.T("Brillo"), lab);
+            GameOptions.Brightness = GUI.HorizontalSlider(new Rect(x + lw, y + 10, sw, 20), GameOptions.Brightness, 0.5f, 2f);
+            GUI.Label(new Rect(x + lw + sw + 10, y, 60, 30), Mathf.RoundToInt(GameOptions.Brightness * 100f) + "%", _small);
+            y += 30;
+            // Muestra para ajustar el brillo: el cuadro de la izquierda debe verse apenas.
+            Fill(new Rect(x + lw, y, 60, 26), new Color(0.06f, 0.06f, 0.06f) * GameOptions.Brightness);
+            Fill(new Rect(x + lw + 64, y, 60, 26), new Color(0.5f, 0.5f, 0.5f) * GameOptions.Brightness);
+            GUI.Label(new Rect(x + lw + 134, y, sw - 130, 26), Loc.T("El cuadro oscuro debe verse apenas"), new GUIStyle(_small) { fontSize = 14 });
+            y += 50;
+
+            GameOptions.Subtitles = Toggle(new Rect(x, y, box.width - 80, 34), GameOptions.Subtitles, Loc.T("Subtítulos de sonidos (risas, pasos, portazos…)"));
+            y += 50;
+            GameOptions.Vibration = Toggle(new Rect(x, y, box.width - 80, 34), GameOptions.Vibration, Loc.T("Vibración en el celular cuando el payaso está cerca"));
+            y += 60;
+
+            GUI.Label(new Rect(x, y, lw, 30), Loc.T("Idioma"), lab);
+            var st = new GUIStyle(_button) { fontSize = 18 };
+            for (int i = 0; i < 2; i++)
+            {
+                var lang = (Language)i;
+                var r = new Rect(x + lw + i * 150, y - 2, 140, 36);
+                if (GameOptions.Language == lang) Fill(new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6), new Color(1f, 0.8f, 0.2f));
+                if (GUI.Button(r, i == 0 ? "Español" : "English", st)) GameOptions.Language = lang;
+            }
+        }
+
+        bool Toggle(Rect r, bool on, string text)
+        {
+            var b = new Rect(r.x, r.y + 2, 30, 30);
+            Fill(b, new Color(1f, 1f, 1f, 0.9f));
+            if (on) Fill(new Rect(b.x + 6, b.y + 6, 18, 18), new Color(0.95f, 0.65f, 0.1f));
+            GUI.Label(new Rect(r.x + 44, r.y, r.width - 44, r.height), text, new GUIStyle(_label) { fontSize = 19 });
+            if (GUI.Button(r, GUIContent.none, GUIStyle.none)) return !on;
+            return on;
+        }
+
+        void DrawAlbum(Rect box)
+        {
+            var all = StoryAlbum.All;
+            GUI.Label(new Rect(box.x, box.y + 12, box.width, 50), Loc.T("ÁLBUM DE LA CASA"), _big);
+            GUI.Label(new Rect(box.x, box.y + 60, box.width, 26), Loc.F("Pistas encontradas: {0} de {1}. Cada noche aparecen algunas nuevas en la casa.", StoryAlbum.FoundCount, all.Length),
+                new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter, fontSize = 15 });
+
+            if (_albumOpen != null)
+            {
+                var p = _albumOpen;
+                GUI.Label(new Rect(box.x + 40, box.y + 110, box.width - 80, 30), StoryAlbum.KindName(p.Kind).ToUpper(), new GUIStyle(_small) { fontStyle = FontStyle.Bold });
+                GUI.Label(new Rect(box.x + 40, box.y + 140, box.width - 80, 40), Loc.T(p.Title), new GUIStyle(_label) { fontSize = 28 });
+                GUI.Label(new Rect(box.x + 40, box.y + 196, box.width - 80, box.height - 280), Loc.T(p.Text), new GUIStyle(_wrap) { fontSize = 21 });
+                return;
+            }
+
+            float cw = (box.width - 100) / 3f, ch = 58;
+            var view = new Rect(box.x + 30, box.y + 100, box.width - 60, box.height - 170);
+            var content = new Rect(0, 0, view.width - 20, Mathf.Ceil(all.Length / 3f) * (ch + 10));
+            _albumScroll = GUI.BeginScrollView(view, _albumScroll, content);
+            for (int i = 0; i < all.Length; i++)
+            {
+                var p = all[i];
+                bool found = StoryAlbum.Found(p.Id);
+                var r = new Rect((i % 3) * (cw + 10), (i / 3) * (ch + 10), cw, ch);
+                Fill(r, found ? new Color(0.25f, 0.2f, 0.12f) : new Color(0.14f, 0.14f, 0.16f));
+                GUI.Label(new Rect(r.x + 10, r.y + 4, r.width - 20, 20), StoryAlbum.KindName(p.Kind), new GUIStyle(_small) { fontSize = 13 });
+                GUI.Label(new Rect(r.x + 10, r.y + 24, r.width - 20, 30), found ? Loc.T(p.Title) : "???", new GUIStyle(_label) { fontSize = 16 });
+                if (found && GUI.Button(r, GUIContent.none, GUIStyle.none)) _albumOpen = p;
+            }
+            GUI.EndScrollView();
+        }
+
+        /// <summary>La pista que acabas de recoger, arriba al centro, sin pausar el juego.</summary>
+        void DrawReading(float w)
+        {
+            if (_reading == null) return;
+            if (Time.unscaledTime > _readingUntil) { _reading = null; return; }
+            var r = new Rect(w / 2 - 300, 70, 600, 150);
+            Fill(r, new Color(0.92f, 0.88f, 0.78f, 0.95f));
+            var dark = new GUIStyle(_label) { fontSize = 20 };
+            dark.normal.textColor = new Color(0.12f, 0.1f, 0.08f);
+            var body = new GUIStyle(_wrap) { fontSize = 16 };
+            body.normal.textColor = new Color(0.15f, 0.12f, 0.1f);
+            GUI.Label(new Rect(r.x + 18, r.y + 10, r.width - 36, 28), StoryAlbum.KindName(_reading.Kind) + " · " + Loc.T(_reading.Title), dark);
+            GUI.Label(new Rect(r.x + 18, r.y + 42, r.width - 36, r.height - 50), Loc.T(_reading.Text), body);
+        }
+
+        /// <summary>Subtítulos de sonidos: abajo al centro, encima de la barra de objetos.</summary>
+        void DrawCaptions(float w, float h)
+        {
+            Captions.Prune();
+            var lines = Captions.Lines;
+            if (lines.Count == 0 || !GameOptions.Subtitles) return;
+            var st = new GUIStyle(_label) { fontSize = 20, alignment = TextAnchor.MiddleCenter };
+            float y = h - 190 - lines.Count * 30;
+            foreach (var l in lines)
+            {
+                var text = Captions.Render(l);
+                var size = st.CalcSize(new GUIContent(text));
+                var r = new Rect(w / 2 - size.x / 2 - 12, y, size.x + 24, 28);
+                Fill(r, new Color(0f, 0f, 0f, 0.6f));
+                GUI.Label(r, text, st);
+                y += 30;
+            }
+        }
+
+        /// <summary>Escondido y el payaso viene a revisar: aguanta la respiración.</summary>
+        void DrawHideWarning(GameManager gm, float w, float h)
+        {
+            var p = gm.Player;
+            if (p == null || !p.IsHidden || !gm.EscapeHideThreat) return;
+            bool touch = Sotano6.Player.GameInput.Instance != null && Sotano6.Player.GameInput.Instance.TouchMode;
+            string text = p.HoldingBreath ? Loc.T("Aguantando la respiración…")
+                : touch ? Loc.T("¡Viene a revisar! Mantén el botón de agacharte para aguantar la respiración")
+                : Loc.T("¡Viene a revisar! Mantén Ctrl para aguantar la respiración");
+            var st = new GUIStyle(_label) { fontSize = 24, alignment = TextAnchor.MiddleCenter, wordWrap = true };
+            st.normal.textColor = p.HoldingBreath ? new Color(0.7f, 0.9f, 1f) : new Color(1f, 0.3f, 0.25f);
+            var r = new Rect(w / 2 - 360, h * 0.3f, 720, 70);
+            Fill(r, new Color(0f, 0f, 0f, 0.55f));
+            GUI.Label(r, text, st);
+        }
+    }
+}

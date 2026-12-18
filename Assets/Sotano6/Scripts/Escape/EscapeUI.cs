@@ -109,7 +109,11 @@ namespace Sotano6.Escape
             bool overlay = false;
             if (_selecting && gm.State != GameManager.GameState.Playing && gm.State != GameManager.GameState.Transition)
             {
+                GUI.enabled = _panel == Panel.None;
                 DrawSelect(gm, w, h);
+                DrawCornerButtons(w, h, true);
+                GUI.enabled = true;
+                DrawPanel(w, h);
                 overlay = true;
             }
             else if (gm.EscapeActive)
@@ -117,11 +121,26 @@ namespace Sotano6.Escape
                 var run = gm.Escape;
                 if (gm.State == GameManager.GameState.Playing || gm.State == GameManager.GameState.Transition)
                 {
-                    if (!gm.EscapeCutscene) DrawHud(gm, run, w, h);
+                    if (!gm.EscapeCutscene)
+                    {
+                        DrawHud(gm, run, w, h);
+                        DrawCaptions(w, h);
+                        DrawReading(w);
+                        DrawHideWarning(gm, w, h);
+                    }
                     if (gm.State == GameManager.GameState.Playing) overlay = DrawPuzzles(gm, run, w, h);
                 }
                 else if (gm.State == GameManager.GameState.GameOver) overlay = DrawCaughtOrEnd(gm, run, w, h);
+                else if (gm.State == GameManager.GameState.Paused)
+                {
+                    // En pausa: Opciones arriba a la derecha (el menú de pausa sigue abajo).
+                    GUI.enabled = _panel == Panel.None;
+                    DrawCornerButtons(w, h, false);
+                    GUI.enabled = true;
+                    overlay = DrawPanel(w, h);
+                }
             }
+            if (!gm.EscapeActive && _panel != Panel.None && !_selecting) _panel = Panel.None;
 
             // Lo que hay debajo (el menú principal) no recibe clics mientras se ve esta pantalla.
             var e = Event.current;
@@ -161,7 +180,7 @@ namespace Sotano6.Escape
 
             var chosen = all[_selected];
             bool unlocked = Characters.Unlocked(chosen);
-            GUI.enabled = unlocked;
+            GUI.enabled = unlocked && _panel == Panel.None;
             if (GUI.Button(new Rect(w / 2 - 350, h - 104, 320, 70), unlocked ? $"EMPEZAR CON {chosen.Name.ToUpper()}" : "BLOQUEADO", _button))
             {
                 _selecting = false;
@@ -173,7 +192,7 @@ namespace Sotano6.Escape
                 _selecting = false;
                 gm.StartEscape(chosen, daily: true);
             }
-            GUI.enabled = true;
+            GUI.enabled = _panel == Panel.None;
             float todayBest = EscapeExits.DailyBest(EscapeExits.TodayKey);
             GUI.Label(new Rect(w / 2 - 20, h - 30, 400, 24), todayBest > 0f ? $"Tu mejor tiempo de hoy: {EscapeExits.Clock(todayBest)}" : "La misma casa para todos hoy",
                 new GUIStyle(_small) { fontSize = 14 });
@@ -184,7 +203,6 @@ namespace Sotano6.Escape
                 _selecting = false;
                 if (gm.State == GameManager.GameState.GameOver) gm.BackToMenu();
             }
-            GUI.Label(new Rect(24, h - 30, w, 24), $"Escapes: {Characters.Escapes}", _small);
         }
 
         void DrawCard(CharacterDef c, Rect r, bool selected)

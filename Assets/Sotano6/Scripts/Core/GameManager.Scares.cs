@@ -62,7 +62,8 @@ namespace Sotano6.Core
                 l.enabled = false;
             }
             HorrorAudio.Play2D("sfx_apagon", 0.9f);
-            GameUI.Toast("Se fue la luz…");
+            GameUI.Toast(Loc.T("Se fue la luz…"));
+            Captions.Show("Se fue la luz");
             yield return new WaitForSeconds(Random.Range(3.5f, 6.5f));
             HorrorAudio.Play2D("sfx_luces_parpadeo", 0.7f);
             // Regresa parpadeando.
@@ -86,7 +87,7 @@ namespace Sotano6.Core
             if (_escapeArea.Id == HouseArea.Roof) up = false;
             if (_escapeArea.Id == HouseArea.Basement) up = true;
             HorrorAudio.Play2D(Random.value < 0.5f ? "sfx_payaso_risa_lejos" : "sfx_payaso_tararea", 0.45f);
-            GameUI.Toast(IsBackroomsArea(_escapeArea.Id) ? "Algo se rió a lo lejos…" : up ? "Se oyó una risa arriba…" : "Se oyó una risa abajo…");
+            Captions.Show(IsBackroomsArea(_escapeArea.Id) ? "Risa a lo lejos" : up ? "Risa en el piso de arriba" : "Risa en el piso de abajo", null, 4f);
         }
 
         /// <summary>Una puerta abierta de tu piso se cierra de golpe sola.</summary>
@@ -105,6 +106,7 @@ namespace Sotano6.Core
             }
             if (best == null) return false;
             best.SlamShut();
+            Captions.Show("Portazo", best.transform.position);
             return true;
         }
 
@@ -113,6 +115,7 @@ namespace Sotano6.Core
         {
             var dir = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
             HorrorAudio.PlayAt("sfx_objeto_cae", _player.transform.position + dir * 7f, 1f, 30f);
+            Captions.Show("Algo se cayó", _player.transform.position + dir * 7f);
         }
     }
 }

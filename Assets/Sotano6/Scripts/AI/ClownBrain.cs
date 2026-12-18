@@ -430,6 +430,9 @@ namespace Sotano6.AI
         void TickRule()
         {
             _ruleTimer -= Time.deltaTime;
+            // Modo escape: todos (menos Colorín, que ya deja globos) van dejando trampas al patrullar.
+            if (Current == State.Patrol && profile.rule != ClownRule.Balloons && GameManager.Instance != null)
+                GameManager.Instance.EscapeTrapTick(this);
             switch (profile.rule)
             {
                 case ClownRule.Mimic:
@@ -438,6 +441,7 @@ namespace Sotano6.AI
                         _ruleTimer = Random.Range(25f, 40f);
                         var who = new[] { "Ian", "Óscar", "Boom", "Iván" }[Random.Range(0, 4)];
                         HorrorAudio.PlayOn(_voice, HorrorAudio.Clip.Mimic, 1f);
+                        Caption("Una voz te llama", 30f, 3f);
                         GameUI.Toast($"«¡Fede! ¡Por acá!»  …suena como {who}");
                         SetState(State.Ambush);
                     }
@@ -477,6 +481,7 @@ namespace Sotano6.AI
                 if (PlayerCouldSee(pos + Vector3.up * 1.5f)) continue;
                 transform.position = pos;
                 HorrorAudio.PlayOn(_voice, HorrorAudio.Clip.Laugh, 0.7f);
+                Caption("Risa de payaso", 30f, 3f);
                 StartSearch(pos);
                 return;
             }
@@ -538,8 +543,17 @@ namespace Sotano6.AI
         }
 
         /// <summary>Atrapa al jugador: lo mira, hace su animación de susto y avisa al juego.</summary>
+        /// <summary>Subtítulo del sonido del payaso, solo si está en tu zona y lo bastante cerca para oírlo.</summary>
+        void Caption(string label, float maxDistance, float seconds)
+        {
+            if (_player == null || ElsewhereInHouse) return;
+            if (Vector3.Distance(transform.position, _player.transform.position) > maxDistance) return;
+            Captions.Show(label, transform.position + Vector3.up * 1.2f, seconds);
+        }
+
         void Catch()
         {
+            Haptics.Pulse(0f);
             var to = Flat(_player.transform.position - transform.position);
             if (to.sqrMagnitude > 0.0001f)
             {
@@ -607,7 +621,9 @@ namespace Sotano6.AI
                 {
                     _vocalTimer = Random.Range(18f, 35f);
                     string[] idle = { "sfx_payaso_tararea", "sfx_cascabeles", "sfx_payaso_risa_lejos" };
-                    HorrorAudio.PlayOn(_voice, idle[Random.Range(0, idle.Length)], 0.8f);
+                    int pick = Random.Range(0, idle.Length);
+                    HorrorAudio.PlayOn(_voice, idle[pick], 0.8f);
+                    Caption(pick == 0 ? "Alguien tararea" : pick == 1 ? "Cascabeles" : "Risa de payaso", 22f, 3f);
                 }
             }
 
@@ -622,6 +638,9 @@ namespace Sotano6.AI
                     _feet.time = Random.value * feet.length * 0.9f;
                 }
                 if (target > 0f && !_feet.isPlaying) _feet.Play();
+                if (target > 0f) Caption(chase ? "Pasos rápidos" : "Pasos", chase ? 18f : 12f, 0.8f);
+                if (chase && !ElsewhereInHouse)
+                    Haptics.Heartbeat(1f - Vector3.Distance(transform.position, _player.transform.position) / 10f);
                 _feet.volume = Mathf.MoveTowards(_feet.volume, target, Time.deltaTime * 2f);
                 if (target <= 0f && _feet.volume <= 0.01f && _feet.isPlaying) _feet.Pause();
                 return;

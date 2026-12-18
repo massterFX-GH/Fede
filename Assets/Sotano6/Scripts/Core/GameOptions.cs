@@ -1,0 +1,81 @@
+using Unity.Scripting.LifecycleManagement;
+using UnityEngine;
+
+namespace Sotano6.Core
+{
+    /// <summary>
+    /// Opciones del jugador (se guardan en el equipo): sensibilidad de la vista, brillo, subtítulos de los
+    /// sonidos, vibración en el celular e idioma.
+    /// </summary>
+    [AutoStaticsCleanup]
+    public static partial class GameOptions
+    {
+        const string P = "sotano6_op_";
+
+        public static float Sensitivity
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetFloat(P + "sens", 1f), 0.25f, 2.5f);
+            set { PlayerPrefs.SetFloat(P + "sens", Mathf.Clamp(value, 0.25f, 2.5f)); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>1 = normal. Se aplica como exposición (paso de cámara) sobre la imagen final.</summary>
+        public static float Brightness
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetFloat(P + "brillo", 1f), 0.5f, 2f);
+            set { PlayerPrefs.SetFloat(P + "brillo", Mathf.Clamp(value, 0.5f, 2f)); PlayerPrefs.Save(); }
+        }
+
+        public static float ExposureOffset => Mathf.Log(Brightness, 2f);
+
+        public static bool Subtitles
+        {
+            get => PlayerPrefs.GetInt(P + "subs", 1) == 1;
+            set { PlayerPrefs.SetInt(P + "subs", value ? 1 : 0); PlayerPrefs.Save(); }
+        }
+
+        public static bool Vibration
+        {
+            get => PlayerPrefs.GetInt(P + "vibra", 1) == 1;
+            set { PlayerPrefs.SetInt(P + "vibra", value ? 1 : 0); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Idioma: la primera vez se toma el del sistema (español si no es inglés).</summary>
+        public static Language Language
+        {
+            get
+            {
+                int v = PlayerPrefs.GetInt(P + "idioma", -1);
+                if (v < 0) return Application.systemLanguage == SystemLanguage.English ? Language.English : Language.Spanish;
+                return v == 1 ? Language.English : Language.Spanish;
+            }
+            set { PlayerPrefs.SetInt(P + "idioma", (int)value); PlayerPrefs.Save(); }
+        }
+    }
+
+    public enum Language { Spanish = 0, English = 1 }
+
+    /// <summary>
+    /// Vibración en el celular: cuando el payaso está cerca y cuando te atrapa. En PC no hace nada.
+    /// </summary>
+    [AutoStaticsCleanup]
+    public static partial class Haptics
+    {
+        static float _next;
+
+        public static void Pulse(float minGap = 0.8f)
+        {
+            if (!GameOptions.Vibration || Time.unscaledTime < _next) return;
+            _next = Time.unscaledTime + minGap;
+#if UNITY_ANDROID || UNITY_IOS
+            Handheld.Vibrate();
+#endif
+        }
+
+        /// <summary>Latido: entre más cerca el payaso, más seguido vibra (de 2 s a 0.5 s).</summary>
+        public static void Heartbeat(float closeness01)
+        {
+            if (closeness01 <= 0.05f) return;
+            Pulse(Mathf.Lerp(2f, 0.5f, Mathf.Clamp01(closeness01)));
+        }
+    }
+}

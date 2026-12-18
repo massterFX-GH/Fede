@@ -181,6 +181,8 @@ namespace Sotano6.Core
         {
             var gm = GameManager.Instance;
             if (gm != null && _color != null) ApplyScenarioLook(gm);
+            // Brillo elegido en Opciones, sobre la exposición base.
+            if (_color != null) _color.postExposure.Override((Mobile ? 1.1f : 0.9f) + GameOptions.ExposureOffset);
             float target = 0f;
             if (gm != null && gm.State == GameManager.GameState.Playing && gm.Player != null)
             {

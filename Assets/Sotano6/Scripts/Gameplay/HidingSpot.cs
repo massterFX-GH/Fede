@@ -10,7 +10,10 @@ namespace Sotano6.Gameplay
         /// <summary>Punto y orientación de la cámara mientras el jugador está escondido.</summary>
         public Transform viewPoint;
 
-        public override string Prompt => "Esconderse";
+        /// <summary>Texto del aviso (vacío = "Esconderse"). Debajo de la cama: "Esconderse bajo la cama".</summary>
+        public string prompt;
+
+        public override string Prompt => Sotano6.Core.Loc.T(string.IsNullOrEmpty(prompt) ? "Esconderse" : prompt);
 
         public override bool CanInteract(PlayerController player) => !player.IsHidden;
 

@@ -158,7 +158,7 @@ namespace Sotano6.Player
 #endif
 
             Move = Vector2.ClampMagnitude(move, 1f);
-            Look = look;
+            Look = look * Sotano6.Core.GameOptions.Sensitivity;
             RunHeld = run;
             CrouchPressed = crouch;
             CrouchHeld = crouchHeld;
