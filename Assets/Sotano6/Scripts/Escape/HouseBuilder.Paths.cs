@@ -45,8 +45,8 @@ namespace Sotano6.Escape
             float stub = (Cell + WallT - gap) / 2f;
             var wallMat = SurfaceMaterials.Get(s, SurfaceMaterials.Surface.Wall, new Vector2(stub, WallH), s.wall);
             float side = gap / 2f + stub / 2f;
-            Placeholder.Box("Pared", frame, new Vector3(-side, WallH / 2f, 0f), new Vector3(stub, WallH, WallT + FloorBuilder.ZOffset), wallMat);
-            Placeholder.Box("Pared", frame, new Vector3(side, WallH / 2f, 0f), new Vector3(stub, WallH, WallT + FloorBuilder.ZOffset), wallMat);
+            Placeholder.Box("Pared", frame, new Vector3(-side, WallH / 2f, 0f), new Vector3(stub, WallH, WallT + FloorBuilder.ZOffset * 4f), wallMat);
+            Placeholder.Box("Pared", frame, new Vector3(side, WallH / 2f, 0f), new Vector3(stub, WallH, WallT + FloorBuilder.ZOffset * 4f), wallMat);
             float lintel = WallH - 2.2f;
             Placeholder.Box("Dintel", frame, new Vector3(0f, 2.2f + lintel / 2f, 0f), new Vector3(gap, lintel, WallT - FloorBuilder.ZOffset),
                 SurfaceMaterials.Get(s, SurfaceMaterials.Surface.Wall, new Vector2(gap, lintel), s.wall));

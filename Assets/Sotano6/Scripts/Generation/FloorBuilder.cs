@@ -91,6 +91,8 @@ namespace Sotano6.Generation
             BuildCodeMarks(layout, root, usedSides);
             BuildProps(layout, scenario, root, rng, usedSides);
             BuildWords(layout, scenario, root, rng, usedSides);
+            // Sótano infinito: aquí ya está todo armado. La casa lo hace al final, con todas sus zonas y escaleras.
+            if (scenario.layout != LayoutStyle.House) ZFightGuard.Run(root);
             return built;
         }
 
@@ -181,7 +183,7 @@ namespace Sotano6.Generation
         }
 
         /// <summary>Desfase mínimo (m) entre caras que se enciman, para que no parpadeen (z-fighting).</summary>
-        public const float ZOffset = 0.003f;
+        public const float ZOffset = 0.004f; // 18 dic: de 3 a 4 mm (en el iPhone la profundidad es menos precisa)
 
         static void Wall(Transform parent, Vector3 pos, Vector3 size, float yaw, Material mat, Material trim)
         {

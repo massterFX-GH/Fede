@@ -144,7 +144,8 @@ namespace Sotano6.Escape
             var wallMat = SurfaceMaterials.Get(s, SurfaceMaterials.Surface.Wall, new Vector2(stub, WallH), s.wall);
             float side = gap / 2f + stub / 2f;
             // Grosor intermedio entre los dos que usan los tramos de pared vecinos: así sus caras nunca coinciden (z-fighting).
-            float thick = WallT + FloorBuilder.ZOffset;
+            // Los tramos vecinos miden WallT o WallT + 2·ZOffset: con 4·ZOffset sus caras quedan al menos ZOffset afuera.
+            float thick = WallT + FloorBuilder.ZOffset * 4f;
             Placeholder.Box("Pared", frame, new Vector3(-side, WallH / 2f, 0f), new Vector3(stub, WallH, thick), wallMat);
             Placeholder.Box("Pared", frame, new Vector3(side, WallH / 2f, 0f), new Vector3(stub, WallH, thick), wallMat);
             float lintel = WallH - 2.2f;

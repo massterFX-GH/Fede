@@ -222,6 +222,20 @@ namespace Sotano6.Core
             _houseLinks = HouseBuilder.BuildWalkableLinks();
             _securityCams = SecurityCams.Build(_escapeRun, _house, _houseLinks.transform);
             _fireLadder = FireLadder.Build(_houseLinks.transform, _escapeRun);
+
+            // Desfase contra el parpadeo (z-fighting) de toda la casa junta: zonas, escaleras y pasos entre ellas.
+            EscapeZFightGuard();
+            _houseZGuardPending = true; // y otra vez la primera vez que se prende, ya con todo armado
+        }
+
+        bool _houseZGuardPending;
+
+        void EscapeZFightGuard()
+        {
+            if (_houseLinks == null) return;
+            var roots = new List<Transform> { _houseLinks.transform };
+            foreach (var f in _house.Values) if (f != null && f.Root != null) roots.Add(f.Root.transform);
+            ZFightGuard.Run(roots.ToArray());
         }
 
         /// <summary>
@@ -235,6 +249,7 @@ namespace Sotano6.Core
                 if (kv.Value != null && kv.Value.Root != null)
                     kv.Value.Root.SetActive(inHouse ? HouseArea.IsHouse(kv.Key) : kv.Key == area.Id);
             if (_houseLinks != null) _houseLinks.SetActive(inHouse);
+            if (_houseZGuardPending && inHouse) { _houseZGuardPending = false; EscapeZFightGuard(); }
 
             var doors = new List<Vector3>();
             foreach (var link in area.Links)
