@@ -75,7 +75,7 @@ namespace Sotano6.Escape
             // Muestra para ajustar el brillo: el cuadro de la izquierda debe verse apenas.
             Fill(new Rect(x + lw, y, 60, 26), new Color(0.06f, 0.06f, 0.06f) * GameOptions.Brightness);
             Fill(new Rect(x + lw + 64, y, 60, 26), new Color(0.5f, 0.5f, 0.5f) * GameOptions.Brightness);
-            GUI.Label(new Rect(x + lw + 134, y, sw - 130, 26), Loc.T("El cuadro oscuro debe verse apenas"), new GUIStyle(_small) { fontSize = 14 });
+            GUI.Label(new Rect(x + lw + 134, y - 8, sw - 130, 42), Loc.T("El cuadro oscuro debe verse apenas"), new GUIStyle(_small) { fontSize = 13, wordWrap = true });
             y += 50;
 
             GameOptions.Subtitles = Toggle(new Rect(x, y, box.width - 80, 34), GameOptions.Subtitles, Loc.T("Subtítulos de sonidos (risas, pasos, portazos…)"));
@@ -176,13 +176,11 @@ namespace Sotano6.Escape
         {
             var p = gm.Player;
             if (p == null || !p.IsHidden || !gm.EscapeHideThreat) return;
-            bool touch = Sotano6.Player.GameInput.Instance != null && Sotano6.Player.GameInput.Instance.TouchMode;
-            string text = p.HoldingBreath ? Loc.T("Aguantando la respiración…")
-                : touch ? Loc.T("¡Viene a revisar! Mantén el botón de agacharte para aguantar la respiración")
-                : Loc.T("¡Viene a revisar! Mantén Ctrl para aguantar la respiración");
+            // La instrucción (mantén agachar / Ctrl) ya la da el aviso de respiración del HUD; aquí solo la amenaza.
+            string text = p.HoldingBreath ? Loc.T("Aguantando la respiración…") : Loc.T("¡Viene a revisar!");
             var st = new GUIStyle(_label) { fontSize = 24, alignment = TextAnchor.MiddleCenter, wordWrap = true };
             st.normal.textColor = p.HoldingBreath ? new Color(0.7f, 0.9f, 1f) : new Color(1f, 0.3f, 0.25f);
-            var r = new Rect(w / 2 - 360, h * 0.33f, 720, 70);
+            var r = new Rect(w / 2 - 260, h * 0.33f, 520, 46);
             Fill(r, new Color(0f, 0f, 0f, 0.55f));
             GUI.Label(r, text, st);
         }

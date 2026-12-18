@@ -114,6 +114,47 @@ namespace Sotano6.Core
             A("El pasillo de la planta baja. Las luces parpadean. Alguien corre hacia la puerta principal… y la cinta se corta.",
               "The ground floor hallway. The lights flicker. Someone runs toward the front door… and the tape cuts out.");
 
+            // ---- Menú principal, pausa y HUD del sótano (GameUI local) ----
+            A("UN PAYASO", "A CLOWN");
+            A("Clic, Espacio o E para seguir", "Click, Space or E to continue");
+            A("Saltar historia", "Skip story");
+            A("E, Esc o clic para cerrar", "E, Esc or click to close");
+            A("CÓMO SE JUEGA", "HOW TO PLAY");
+            A("CÓDIGO DEL ASCENSOR", "ELEVATOR CODE");
+            A("Salir", "Exit");
+            A("Borrar", "Clear");
+            A("Escapa de la casa de Fede", "Escape Fede's house");
+            A("Escapes: {0} · Finales: {1} de {2}", "Escapes: {0} · Endings: {1} of {2}");
+            A("JUGAR", "PLAY");
+            A("Cómo se juega", "How to play");
+            A("Modo extra: Sótano infinito", "Extra mode: Endless basement");
+            A("Sótano infinito: escapa una vez", "Endless basement: escape once to unlock");
+            A("Récord del sótano: piso -{0}", "Basement record: floor -{0}");
+            A("Izquierda: moverse · Derecha: mirar · Toca un objeto para usarlo · Botones: correr, agacharse, luz, grabar",
+              "Left: move · Right: look · Tap an object to use it · Buttons: run, crouch, light, record");
+            A("WASD moverse · Ratón mirar · Shift correr · Ctrl agacharse (en el casillero: contener la respiración) · E usar · F linterna · R grabar · Esc pausa",
+              "WASD move · Mouse look · Shift run · Ctrl crouch (in a locker: hold your breath) · E use · F flashlight · R record · Esc pause");
+            A("PAUSA", "PAUSED");
+            A("Continuar", "Resume");
+            A("¡{0} TE ATRAPÓ!", "{0} GOT YOU!");
+            A("Llegaste al piso -{0}   ·   Récord: -{1}", "You reached floor -{0}   ·   Record: -{1}");
+            A("Reintentar", "Retry");
+            A("Correr", "Run");
+            A("Pararse", "Stand");
+            A("Agachar", "Crouch");
+            A("Usar", "Use");
+            A("Grabar", "Record");
+            A("Luz", "Light");
+            A("¡Viene a revisar!", "It's coming to check!");
+            A("Oficina abandonada", "Abandoned office");
+            A("Normal", "Normal");
+            A("Backrooms", "Backrooms");
+
+            // ---- Nombres propios: se quedan igual (así no se reportan como faltantes) ----
+            foreach (var n in new[] { "SÓTANO 6", "Fede", "Ian Lucas", "Iván", "Óscar", "Boom", "Arenovitz", "Beta", "Alfa",
+                                      "Duffy", "Mini Mini", "Dindon", "Colorín", "Mini Mini.exe", "Club Misterio" })
+                if (!d.ContainsKey(n)) A(n, n);
+
             AddEscapeUi(A);
             return d;
         }
