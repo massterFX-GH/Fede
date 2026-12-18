@@ -143,16 +143,19 @@ namespace Sotano6.Escape
             float stub = (Cell + WallT - gap) / 2f;
             var wallMat = SurfaceMaterials.Get(s, SurfaceMaterials.Surface.Wall, new Vector2(stub, WallH), s.wall);
             float side = gap / 2f + stub / 2f;
-            Placeholder.Box("Pared", frame, new Vector3(-side, WallH / 2f, 0f), new Vector3(stub, WallH, WallT), wallMat);
-            Placeholder.Box("Pared", frame, new Vector3(side, WallH / 2f, 0f), new Vector3(stub, WallH, WallT), wallMat);
+            // Grosor intermedio entre los dos que usan los tramos de pared vecinos: así sus caras nunca coinciden (z-fighting).
+            float thick = WallT + FloorBuilder.ZOffset;
+            Placeholder.Box("Pared", frame, new Vector3(-side, WallH / 2f, 0f), new Vector3(stub, WallH, thick), wallMat);
+            Placeholder.Box("Pared", frame, new Vector3(side, WallH / 2f, 0f), new Vector3(stub, WallH, thick), wallMat);
             float lintel = WallH - 2.2f;
             var lintelMat = SurfaceMaterials.Get(s, SurfaceMaterials.Surface.Wall, new Vector2(gap, lintel), s.wall);
-            Placeholder.Box("Dintel", frame, new Vector3(0f, 2.2f + lintel / 2f, 0f), new Vector3(gap, lintel, WallT), lintelMat);
+            // El dintel un poco más delgado que los muros de los lados, que se enciman con él.
+            Placeholder.Box("Dintel", frame, new Vector3(0f, 2.2f + lintel / 2f, 0f), new Vector3(gap, lintel, WallT - FloorBuilder.ZOffset), lintelMat);
 
             var trim = Placeholder.Mat("door_trim", new Color(0.18f, 0.12f, 0.08f));
             Placeholder.Box("Marco", frame, new Vector3(-gap / 2f, 1.1f, 0f), new Vector3(0.08f, 2.2f, WallT + 0.04f), trim, collider: false);
             Placeholder.Box("Marco", frame, new Vector3(gap / 2f, 1.1f, 0f), new Vector3(0.08f, 2.2f, WallT + 0.04f), trim, collider: false);
-            Placeholder.Box("Marco", frame, new Vector3(0f, 2.22f, 0f), new Vector3(gap + 0.08f, 0.08f, WallT + 0.04f), trim, collider: false);
+            Placeholder.Box("Marco", frame, new Vector3(0f, 2.22f, 0f), new Vector3(gap + 0.08f, 0.08f, WallT + 0.04f + FloorBuilder.ZOffset * 2f), trim, collider: false);
 
             if (d.Kind != DoorKind.Door) return;
             var hinge = new GameObject("Bisagra").transform;
@@ -170,7 +173,9 @@ namespace Sotano6.Escape
         static void AgainstWall(Vector2Int c, Dir side, float inset, out Vector3 pos, out Quaternion rot)
         {
             var fwd = DirUtil.Forward(side);
-            pos = FloorBuilder.CellCenter(c) + fwd * (Cell / 2f - WallT / 2f - inset);
+            // Siempre unos milímetros separado de la pared (más el desfase de grosor de los tramos), para que lo que va
+            // pegado a ella (cuadros, pasos, puertas pintadas) no parpadee con la cara del muro.
+            pos = FloorBuilder.CellCenter(c) + fwd * (Cell / 2f - WallT / 2f - FloorBuilder.ZOffset * 2f - inset);
             rot = Quaternion.LookRotation(-fwd);
         }
 

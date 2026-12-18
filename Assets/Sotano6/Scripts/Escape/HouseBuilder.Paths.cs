@@ -45,16 +45,16 @@ namespace Sotano6.Escape
             float stub = (Cell + WallT - gap) / 2f;
             var wallMat = SurfaceMaterials.Get(s, SurfaceMaterials.Surface.Wall, new Vector2(stub, WallH), s.wall);
             float side = gap / 2f + stub / 2f;
-            Placeholder.Box("Pared", frame, new Vector3(-side, WallH / 2f, 0f), new Vector3(stub, WallH, WallT), wallMat);
-            Placeholder.Box("Pared", frame, new Vector3(side, WallH / 2f, 0f), new Vector3(stub, WallH, WallT), wallMat);
+            Placeholder.Box("Pared", frame, new Vector3(-side, WallH / 2f, 0f), new Vector3(stub, WallH, WallT + FloorBuilder.ZOffset), wallMat);
+            Placeholder.Box("Pared", frame, new Vector3(side, WallH / 2f, 0f), new Vector3(stub, WallH, WallT + FloorBuilder.ZOffset), wallMat);
             float lintel = WallH - 2.2f;
-            Placeholder.Box("Dintel", frame, new Vector3(0f, 2.2f + lintel / 2f, 0f), new Vector3(gap, lintel, WallT),
+            Placeholder.Box("Dintel", frame, new Vector3(0f, 2.2f + lintel / 2f, 0f), new Vector3(gap, lintel, WallT - FloorBuilder.ZOffset),
                 SurfaceMaterials.Get(s, SurfaceMaterials.Surface.Wall, new Vector2(gap, lintel), s.wall));
             var trim = Placeholder.Mat(link.Style == LinkStyle.GlassDoor ? "alu_frame" : "door_trim",
                 link.Style == LinkStyle.GlassDoor ? new Color(0.55f, 0.56f, 0.58f) : new Color(0.18f, 0.12f, 0.08f));
             Placeholder.Box("Marco", frame, new Vector3(-gap / 2f, 1.1f, 0f), new Vector3(0.08f, 2.2f, WallT + 0.04f), trim, collider: false);
             Placeholder.Box("Marco", frame, new Vector3(gap / 2f, 1.1f, 0f), new Vector3(0.08f, 2.2f, WallT + 0.04f), trim, collider: false);
-            Placeholder.Box("Marco", frame, new Vector3(0f, 2.22f, 0f), new Vector3(gap + 0.08f, 0.08f, WallT + 0.04f), trim, collider: false);
+            Placeholder.Box("Marco", frame, new Vector3(0f, 2.22f, 0f), new Vector3(gap + 0.08f, 0.08f, WallT + 0.04f + FloorBuilder.ZOffset * 2f), trim, collider: false);
             if (link.Style == LinkStyle.GlassDoor)
             {
                 // Cancel corredizo abierto: el vidrio queda a un lado.

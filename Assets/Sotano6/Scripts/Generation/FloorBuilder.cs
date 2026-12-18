@@ -161,18 +161,27 @@ namespace Sotano6.Generation
             Placeholder.Box("Suelo", parent, new Vector3(w / 2f, -0.1f, h / 2f), new Vector3(w, 0.2f, h), floorMat);
             Placeholder.Box("Techo", parent, new Vector3(w / 2f, WallHeight + 0.1f, h / 2f), new Vector3(w, 0.2f, h), ceilMat);
 
-            var size = new Vector3(CellSize + WallThickness, WallHeight, WallThickness);
+            // Los tramos de pared se enciman en las uniones y esquinas. Si sus caras quedan en el mismo plano, se pelean
+            // por quién se dibuja (z-fighting) y en el iPhone se ve como manchas en escalera (reporte del usuario, 18 dic).
+            // Por eso cada tramo va "desfasado" unos milímetros: los vecinos en línea alternan grosor y los que van
+            // de norte a sur y de este a oeste tienen largos distintos, así ninguna cara coincide con otra.
             for (int x = 0; x < l.Width; x++)
                 for (int y = 0; y < l.Height; y++)
                 {
                     var c = new Vector2Int(x, y);
                     var center = CellCenter(c) + Vector3.up * (WallHeight / 2f);
-                    if (!l.IsOpen(c, Dir.N)) Wall(parent, center + Vector3.forward * (CellSize / 2f), size, 0f, wallMat, trimMat);
-                    if (!l.IsOpen(c, Dir.E)) Wall(parent, center + Vector3.right * (CellSize / 2f), size, 90f, wallMat, trimMat);
-                    if (y == 0) Wall(parent, center + Vector3.back * (CellSize / 2f), size, 0f, wallMat, trimMat);
-                    if (x == 0) Wall(parent, center + Vector3.left * (CellSize / 2f), size, 90f, wallMat, trimMat);
+                    float thick = WallThickness + (((x + y) & 1) == 0 ? 0f : ZOffset * 2f);
+                    var sizeNS = new Vector3(CellSize + WallThickness - ZOffset * 2f, WallHeight, thick);
+                    var sizeEW = new Vector3(CellSize + WallThickness - ZOffset * 4f, WallHeight, thick);
+                    if (!l.IsOpen(c, Dir.N)) Wall(parent, center + Vector3.forward * (CellSize / 2f), sizeNS, 0f, wallMat, trimMat);
+                    if (!l.IsOpen(c, Dir.E)) Wall(parent, center + Vector3.right * (CellSize / 2f), sizeEW, 90f, wallMat, trimMat);
+                    if (y == 0) Wall(parent, center + Vector3.back * (CellSize / 2f), sizeNS, 0f, wallMat, trimMat);
+                    if (x == 0) Wall(parent, center + Vector3.left * (CellSize / 2f), sizeEW, 90f, wallMat, trimMat);
                 }
         }
+
+        /// <summary>Desfase mínimo (m) entre caras que se enciman, para que no parpadeen (z-fighting).</summary>
+        public const float ZOffset = 0.003f;
 
         static void Wall(Transform parent, Vector3 pos, Vector3 size, float yaw, Material mat, Material trim)
         {
