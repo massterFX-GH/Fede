@@ -163,7 +163,7 @@ namespace Sotano6.Escape
             if (cams == null || cams.Feeds.Count == 0) { CloseOverlay(); return; }
             var head = new GUIStyle(_paperHead) { fontSize = 24 };
             head.normal.textColor = new Color(0.7f, 0.95f, 0.75f);
-            GUI.Label(new Rect(0, 14, w, 34), "CÁMARAS DE SEGURIDAD", head);
+            GUI.Label(new Rect(0, 14, w, 34), Loc.T("CÁMARAS DE SEGURIDAD"), head);
 
             float pad = 14f, top = 60f, bottom = 50f;
             float cw = (w - pad * 3f) / 2f, ch = (h - top - bottom - pad) / 2f;
@@ -184,12 +184,12 @@ namespace Sotano6.Escape
                 for (float y = r.y; y < r.yMax; y += 4f) Fill(new Rect(r.x, y, r.width, 1f), new Color(0f, 0f, 0f, 0.18f));
                 GUI.Label(new Rect(r.x + 8, r.y + 6, r.width - 16, 22), f.Label, label);
                 if (blink) GUI.Label(new Rect(r.x + 8, r.yMax - 26, 80, 22), "● REC", new GUIStyle(label) { normal = { textColor = new Color(1f, 0.25f, 0.2f) } });
-                if (f.Motion && blink) GUI.Label(new Rect(r.x, r.y + 30, r.width - 10, 30), "¡MOVIMIENTO!", alert);
+                if (f.Motion && blink) GUI.Label(new Rect(r.x, r.y + 30, r.width - 10, 30), Loc.T("¡MOVIMIENTO!"), alert);
             }
 
             bool touch = GameInput.Instance != null && GameInput.Instance.TouchMode;
             var hint = new GUIStyle(_hudBox) { alignment = TextAnchor.MiddleCenter, fontSize = 15 };
-            GUI.Label(new Rect(0, h - 40, w, 30), touch ? "Toca para salir · el payaso sigue moviéndose" : "E, Esc o clic para salir · el payaso sigue moviéndose", hint);
+            GUI.Label(new Rect(0, h - 40, w, 30), Loc.T(touch ? "Toca para salir · el payaso sigue moviéndose" : "E, Esc o clic para salir · el payaso sigue moviéndose"), hint);
             var e = Event.current;
             if (Time.unscaledTime - _overlayOpened > 0.25f &&
                 (e.type == EventType.MouseDown || (e.type == EventType.KeyDown && (e.keyCode == KeyCode.E || e.keyCode == KeyCode.Escape || e.keyCode == KeyCode.Tab))))
@@ -211,14 +211,14 @@ namespace Sotano6.Escape
             var body = new GUIStyle(_paper) { fontSize = 22, alignment = TextAnchor.UpperCenter };
             body.normal.textColor = new Color(0.88f, 0.86f, 0.82f, a);
             float pw = Mathf.Min(900, w - 80);
-            GUI.Label(new Rect(w / 2 - pw / 2, h * 0.16f, pw, 50), run.Daily ? "RETO DEL DÍA" : $"NOCHE {run.NightNumber} DE {run.MaxLives}", head);
+            GUI.Label(new Rect(w / 2 - pw / 2, h * 0.16f, pw, 50), run.Daily ? Loc.T("RETO DEL DÍA") : Loc.F("NOCHE {0} DE {1}", run.NightNumber, run.MaxLives), head);
             GUI.Label(new Rect(w / 2 - pw / 2, h * 0.16f + 70, pw, h * 0.55f), EscapePuzzles.StoryText(run), body);
 
             if (t < 1.5f) return;
             bool touch = GameInput.Instance != null && GameInput.Instance.TouchMode;
             var hint = new GUIStyle(body) { fontSize = 18 };
             hint.normal.textColor = new Color(1f, 1f, 1f, 0.45f + 0.35f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 2f)));
-            GUI.Label(new Rect(0, h - 90, w, 30), touch ? "Toca para empezar" : "Presiona E, Enter o haz clic para empezar", hint);
+            GUI.Label(new Rect(0, h - 90, w, 30), Loc.T(touch ? "Toca para empezar" : "Presiona E, Enter o haz clic para empezar"), hint);
             var e = Event.current;
             bool go = e.type == EventType.MouseDown ||
                       (e.type == EventType.KeyDown && (e.keyCode == KeyCode.E || e.keyCode == KeyCode.Return || e.keyCode == KeyCode.Space || e.keyCode == KeyCode.KeypadEnter));
@@ -237,27 +237,27 @@ namespace Sotano6.Escape
             if (!run.IntroRead)
             {
                 Fill(new Rect(x, y, bw, 36), new Color(0f, 0f, 0f, 0.45f));
-                GUI.Label(new Rect(x + 10, y + 7, bw - 20, 26), "Lee la nota que flota enfrente de ti", _hudBox);
+                GUI.Label(new Rect(x + 10, y + 7, bw - 20, 26), Loc.T("Lee la nota que flota enfrente de ti"), _hudBox);
                 return;
             }
 
-            var sb = new System.Text.StringBuilder("<b>SALIDAS ABIERTAS</b>");
+            var sb = new System.Text.StringBuilder("<b>" + Loc.T("SALIDAS ABIERTAS") + "</b>");
             foreach (var ex in run.Exits)
             {
                 if (!ex.Open) continue;
                 if (ex.Front)
                 {
                     var st = run.Station;
-                    sb.Append("\n<b>Puerta principal</b>");
-                    sb.Append(run.CodeOpen ? "\n  Candado: abierto" : "\n  Candado: " + EscapePuzzles.CodeHint(run));
-                    sb.Append(st == null || st.Done ? "\n  Seguro: abierto" : $"\n  Seguro: {st.PartsName} {st.Placed}/{st.Needed}");
-                    sb.Append(run.Has(EscapeRun.FrontKey) ? "\n  Llave: ¡la tienes!" : "\n  Llave: sin encontrar");
+                    sb.Append("\n<b>" + Loc.T("Puerta principal") + "</b>");
+                    sb.Append("\n  " + (run.CodeOpen ? Loc.T("Candado: abierto") : Loc.T("Candado: ") + EscapePuzzles.CodeHint(run)));
+                    sb.Append("\n  " + (st == null || st.Done ? Loc.T("Seguro: abierto") : Loc.F("Seguro: {0} {1}/{2}", Loc.T(st.PartsName), st.Placed, st.Needed)));
+                    sb.Append("\n  " + Loc.T(run.Has(EscapeRun.FrontKey) ? "Llave: ¡la tienes!" : "Llave: sin encontrar"));
                 }
                 else
                 {
-                    sb.Append($"\n<b>{ex.Name}</b> {ex.Placed.Count}/{ex.Needs.Count}");
+                    sb.Append($"\n<b>{Loc.T(ex.Name)}</b> {ex.Placed.Count}/{ex.Needs.Count}");
                     var miss = EscapeExits.Missing(ex);
-                    sb.Append(miss.Count == 0 ? "\n  ¡Lista para escapar!" : "\n  Falta: " + string.Join(", ", miss));
+                    sb.Append("\n  " + (miss.Count == 0 ? Loc.T("¡Lista para escapar!") : Loc.T("Falta: ") + string.Join(", ", miss.ConvertAll(Loc.T))));
                 }
             }
             string text = sb.ToString();
@@ -268,7 +268,7 @@ namespace Sotano6.Escape
 
             // Botón para ver la nota y el mapa (también en el teléfono).
             bool touch = GameInput.Instance != null && GameInput.Instance.TouchMode;
-            if (GUI.Button(new Rect(x + bw - 240, y + th + 8, 240, 44), touch ? "NOTA Y MAPA" : "NOTA (Tab) · MAPA (M)", new GUIStyle(_button) { fontSize = touch ? 18 : 14 }))
+            if (GUI.Button(new Rect(x + bw - 240, y + th + 8, 240, 44), Loc.T(touch ? "NOTA Y MAPA" : "NOTA (Tab) · MAPA (M)"), new GUIStyle(_button) { fontSize = touch ? 18 : 14 }))
                 OpenIntroNote(false);
         }
 
@@ -284,19 +284,19 @@ namespace Sotano6.Escape
 
             if (!_mapSide)
             {
-                GUI.Label(new Rect(r.x, r.y + 18, r.width, 36), "¿CÓMO SALIR DE LA CASA?", _paperHead);
+                GUI.Label(new Rect(r.x, r.y + 18, r.width, 36), Loc.T("¿CÓMO SALIR DE LA CASA?"), _paperHead);
                 GUI.Label(new Rect(r.x + 40, r.y + 66, r.width - 80, r.height - 90), EscapePuzzles.IntroText(run), _paper);
             }
             else DrawMap(gm, run, r);
 
             bool touch = GameInput.Instance != null && GameInput.Instance.TouchMode;
             float by = r.yMax + 14;
-            if (GUI.Button(new Rect(w / 2 - 340, by, 330, 54), _mapSide ? "Voltear: instrucciones" : "Voltear: mapa", _button) || KeyPressed(KeyCode.Q) || KeyPressed(KeyCode.M))
+            if (GUI.Button(new Rect(w / 2 - 340, by, 330, 54), Loc.T(_mapSide ? "Voltear: instrucciones" : "Voltear: mapa"), _button) || KeyPressed(KeyCode.Q) || KeyPressed(KeyCode.M))
             {
                 _mapSide = !_mapSide;
                 HorrorAudio.Play2D("sfx_recoger_objeto", 0.3f);
             }
-            if ((GUI.Button(new Rect(w / 2 + 10, by, 240, 54), touch ? "Cerrar" : "Cerrar (E)", _button) ||
+            if ((GUI.Button(new Rect(w / 2 + 10, by, 240, 54), Loc.T(touch ? "Cerrar" : "Cerrar (E)"), _button) ||
                  KeyPressed(KeyCode.E) || KeyPressed(KeyCode.Escape) || KeyPressed(KeyCode.Tab)) &&
                 Time.unscaledTime - _overlayOpened > 0.25f)
                 CloseOverlay();
@@ -314,7 +314,7 @@ namespace Sotano6.Escape
         {
             var area = gm.EscapeArea;
             if (area == null) return;
-            GUI.Label(new Rect(r.x, r.y + 14, r.width * 0.68f, 34), "MAPA · " + area.Name.ToUpper(), _paperHead);
+            GUI.Label(new Rect(r.x, r.y + 14, r.width * 0.68f, 34), Loc.T("MAPA · ") + Loc.T(area.Name).ToUpper(), _paperHead);
 
             // Plano de la zona donde estás.
             var mapR = new Rect(r.x + 24, r.y + 58, r.width * 0.64f, r.height - 82);
@@ -361,7 +361,7 @@ namespace Sotano6.Escape
                 float cx = ox + (sum.x + 0.5f) * cp, cy = oy + (area.Height - 0.5f - sum.y) * cp;
                 // El nombre no sale del ancho del cuarto (en cuartos angostos se parte en dos renglones).
                 float nameW = Mathf.Max(cp - 6f, (maxX - minX + 1) * cp - 6f);
-                GUI.Label(new Rect(cx - nameW / 2f, cy - 20, nameW, 40), room.Name, _mapLabel);
+                GUI.Label(new Rect(cx - nameW / 2f, cy - 20, nameW, 40), Loc.T(room.Name), _mapLabel);
             }
             // Escaleras y puertas a otras zonas.
             foreach (var link in area.Links)
@@ -377,7 +377,7 @@ namespace Sotano6.Escape
                 st.normal.textColor = chalk ? new Color(0.3f, 0.3f, 0.28f) : new Color(0.1f, 0.25f, 0.6f);
                 // Que la etiqueta no se salga del plano (tapaba la lista de zonas).
                 float lx0 = Mathf.Clamp(p.x - 60, mapR.x, mapR.xMax - 120);
-                string label = chalk ? (link.ToArea == HouseArea.Backrooms ? "Puerta de gis" : "Puerta de gis → casa")
+                string label = chalk ? Loc.T(link.ToArea == HouseArea.Backrooms ? "Puerta de gis" : "Puerta de gis → casa")
                     : "→ " + (to != null ? to.Name : link.ToArea);
                 GUI.Label(new Rect(lx0, p.y + 6, 120, 30), label, st);
             }
@@ -391,7 +391,7 @@ namespace Sotano6.Escape
                 var st = new GUIStyle(_mapLabel) { fontSize = 12 };
                 st.normal.textColor = col;
                 st.hover.textColor = col;
-                GUI.Label(new Rect(p.x - 80, p.y - 34, 160, 26), ex.Open ? "SALIDA" : "bloqueada", st);
+                GUI.Label(new Rect(p.x - 80, p.y - 34, 160, 26), Loc.T(ex.Open ? "SALIDA" : "bloqueada"), st);
             }
             if (run.Station != null && run.Station.Area == area.Id)
             {
@@ -402,7 +402,7 @@ namespace Sotano6.Escape
                 var stName = new GUIStyle(_mapTiny) { wordWrap = false, alignment = TextAnchor.UpperCenter, clipping = TextClipping.Overflow };
                 float nameW = Mathf.Max(140f, stName.CalcSize(new GUIContent(run.Station.Name)).x + 8f);
                 float nx = Mathf.Clamp(sx - nameW / 2f, mapR.x, mapR.xMax - nameW);
-                GUI.Label(new Rect(nx, sy + 8, nameW, 22), run.Station.Name, stName);
+                GUI.Label(new Rect(nx, sy + 8, nameW, 22), Loc.T(run.Station.Name), stName);
             }
             // Tú.
             var pl = gm.Player;
@@ -414,27 +414,27 @@ namespace Sotano6.Escape
                 Fill(new Rect(px - pulse / 2, py - pulse / 2, pulse, pulse), new Color(0.9f, 0.05f, 0.05f));
                 var st = new GUIStyle(_mapLabel);
                 st.normal.textColor = new Color(0.85f, 0.05f, 0.05f);
-                GUI.Label(new Rect(px - 30, py - 30, 60, 22), "TÚ", st);
+                GUI.Label(new Rect(px - 30, py - 30, 60, 22), Loc.T("TÚ"), st);
             }
 
             // Zonas de la casa y si todavía hay algo por encontrar.
             float lx = r.x + r.width * 0.68f + 10, lw = r.width * 0.32f - 30, ly = r.y + 20;
-            GUI.Label(new Rect(lx, ly, lw, 30), "ZONAS DE LA CASA", new GUIStyle(_paper) { fontStyle = FontStyle.Bold, fontSize = 18 });
+            GUI.Label(new Rect(lx, ly, lw, 30), Loc.T("ZONAS DE LA CASA"), new GUIStyle(_paper) { fontStyle = FontStyle.Bold, fontSize = 18 });
             ly += 36;
             foreach (var a in HouseArea.All)
             {
                 int pending = EscapePuzzles.PendingIn(run, a.Id);
-                string mark = pending > 0 ? "hay algo aquí" : "nada pendiente";
+                string mark = Loc.T(pending > 0 ? "hay algo aquí" : "nada pendiente");
                 bool here = a == area;
                 var st = new GUIStyle(_paper) { fontSize = 16, fontStyle = here ? FontStyle.Bold : FontStyle.Normal };
                 if (pending == 0) st.normal.textColor = new Color(0.14f, 0.1f, 0.08f, 0.5f);
-                GUI.Label(new Rect(lx, ly, lw, 24), (here ? "► " : "   ") + a.Name, st);
+                GUI.Label(new Rect(lx, ly, lw, 24), (here ? "► " : "   ") + Loc.T(a.Name), st);
                 var st2 = new GUIStyle(_paper) { fontSize = 13, fontStyle = FontStyle.Italic };
                 st2.normal.textColor = pending > 0 ? new Color(0.6f, 0.08f, 0.06f) : new Color(0.14f, 0.1f, 0.08f, 0.5f);
                 GUI.Label(new Rect(lx + 20, ly + 21, lw - 20, 20), mark, st2);
                 // Cómo se llega a lo que no está en la casa: backrooms por la puerta de gis, albercas por el tobogán.
-                string route = a.Id == HouseArea.Backrooms ? $"entrada: puerta de gis ({HouseArea.Get(HouseArea.ChalkArea)?.Name})"
-                             : a.Id == HouseArea.Pools ? "entrada: tobogán azul de los backrooms" : null;
+                string route = a.Id == HouseArea.Backrooms ? Loc.F("entrada: puerta de gis ({0})", Loc.T(HouseArea.Get(HouseArea.ChalkArea)?.Name))
+                             : a.Id == HouseArea.Pools ? Loc.T("entrada: tobogán azul de los backrooms") : null;
                 if (route != null)
                 {
                     var st3 = new GUIStyle(_paper) { fontSize = 13 };
@@ -467,11 +467,11 @@ namespace Sotano6.Escape
             float bw = 92, gap = 12, pw = bw * 3 + gap * 4;
             float x0 = w / 2 - pw / 2, y0 = h * 0.1f;
             Fill(new Rect(x0 - 60, y0, pw + 120, 590), new Color(0.08f, 0.08f, 0.07f, 0.96f));
-            GUI.Label(new Rect(x0 - 60, y0 + 10, pw + 120, 36), "CANDADO DE LA PUERTA", new GUIStyle(_big) { wordWrap = false, fontSize = 28 });
+            GUI.Label(new Rect(x0 - 60, y0 + 10, pw + 120, 36), Loc.T("CANDADO DE LA PUERTA"), new GUIStyle(_big) { wordWrap = false, fontSize = 28 });
             string shown = _padEntry.PadRight(EscapePuzzles.CodeLength, '_');
             GUI.Label(new Rect(x0, y0 + 50, pw, 60), string.Join(" ", shown.ToCharArray()), _title);
             var hint = new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter, wordWrap = true };
-            GUI.Label(new Rect(x0 - 50, y0 + 110, pw + 100, 26), "Tus papeles: " + EscapePuzzles.CodeHint(run), hint);
+            GUI.Label(new Rect(x0 - 50, y0 + 110, pw + 100, 26), Loc.T("Tus papeles: ") + EscapePuzzles.CodeHint(run), hint);
 
             void Press(string k)
             {

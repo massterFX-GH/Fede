@@ -1,3 +1,4 @@
+using Sotano6.Core;
 using UnityEngine;
 
 namespace Sotano6.Escape
@@ -21,13 +22,13 @@ namespace Sotano6.Escape
 
         static float Pick(Difficulty d, float easy, float normal, float hard) => d == Difficulty.Easy ? easy : d == Difficulty.Hard ? hard : normal;
 
-        public static string Name(Difficulty d) => d == Difficulty.Easy ? "Fácil" : d == Difficulty.Hard ? "Difícil" : "Normal";
+        public static string Name(Difficulty d) => Loc.T(d == Difficulty.Easy ? "Fácil" : d == Difficulty.Hard ? "Difícil" : "Normal");
 
-        public static string Blurb(Difficulty d) => d == Difficulty.Easy
+        public static string Blurb(Difficulty d) => Loc.T(d == Difficulty.Easy
             ? "6 noches. Payasos más lentos y despistados; despiertas lejos de ellos."
             : d == Difficulty.Hard
                 ? "3 noches. Payasos rápidos que ven y oyen más lejos; te cansas antes y hay más sustos."
-                : "5 noches. La experiencia pensada.";
+                : "5 noches. La experiencia pensada.");
 
         /// <summary>Velocidad al caminar de los payasos (lento y rápido).</summary>
         public static float ClownSpeed(Difficulty d) => Pick(d, 0.85f, 1f, 1.12f);

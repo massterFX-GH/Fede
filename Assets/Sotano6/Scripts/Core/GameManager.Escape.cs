@@ -138,7 +138,7 @@ namespace Sotano6.Core
             // Primero la pantalla negra que cuenta qué pasa; luego despiertas (el tiempo sigue detenido hasta leer la nota).
             // El letrero de la noche sale hasta cerrar la nota, para no taparla.
             _escapeTitlePending = true;
-            EscapeUI.OpenStory(() => GameUI.Toast($"Despertaste en: {roomName}. Lee la nota que flota enfrente de ti"));
+            EscapeUI.OpenStory(() => GameUI.Toast(Loc.F("Despertaste en: {0}. Lee la nota que flota enfrente de ti", Loc.T(roomName))));
         }
 
         /// <summary>Elige un cuarto donde despertar (distinto de <paramref name="avoidRoom"/>).</summary>
@@ -671,12 +671,12 @@ namespace Sotano6.Core
             if (IsBackroomsArea(target.Id) && !_escapeSawBackrooms)
             {
                 _escapeSawBackrooms = true;
-                string other = "otro payaso";
+                string other = Loc.T("otro payaso");
                 foreach (var c in _clowns)
                     if (c != null && c.Region.Contains(HouseArea.Backrooms) && c.profile != null) other = c.profile.displayName;
-                GameUI.Toast($"{target.Name}: aquí vive {other}. Busca rápido y regresa por la puerta de gis");
+                GameUI.Toast(Loc.F("{0}: aquí vive {1}. Busca rápido y regresa por la puerta de gis", Loc.T(target.Name), other));
             }
-            else GameUI.Toast(target.Name);
+            else GameUI.Toast(Loc.T(target.Name));
             yield return GameUI.Fade(0f, 0.3f);
         }
 
@@ -696,7 +696,7 @@ namespace Sotano6.Core
             else if (_escapeTitlePending && _escapeRun.IntroRead)
             {
                 _escapeTitlePending = false;
-                GameUI.ShowTitle(_escapeRun.Daily ? $"RETO DEL DÍA · NOCHE 1 DE {_escapeRun.MaxLives}" : $"NOCHE 1 DE {_escapeRun.MaxLives}",
+                GameUI.ShowTitle(_escapeRun.Daily ? Loc.F("RETO DEL DÍA · NOCHE 1 DE {0}", _escapeRun.MaxLives) : Loc.F("NOCHE {0} DE {1}", 1, _escapeRun.MaxLives),
                     EscapeRun.HintFor(_escapeRun.ClownId));
             }
             if (!EscapeTimeStopped) EscapeTickScares();
@@ -774,11 +774,11 @@ namespace Sotano6.Core
                     it.Area = run.Area;
                     it.Position = st.Position;
                     HouseBuilder.SpawnItem(it, _floor.Root.transform);
-                    GameUI.Toast($"Soltaste: {it.Name}. Tomaste: {st.Name}");
+                    GameUI.Toast(Loc.F("Soltaste: {0}. Tomaste: {1}", Loc.T(it.Name), Loc.T(st.Name)));
                     break;
                 }
             }
-            else GameUI.Toast("Tomaste: " + st.Name);
+            else GameUI.Toast(Loc.F("Tomaste: {0}", Loc.T(st.Name)));
             st.Held = true;
             HorrorAudio.Play2D("sfx_recoger_objeto", 0.8f);
             Destroy(pickup.gameObject);
@@ -833,7 +833,7 @@ namespace Sotano6.Core
         {
             if (State != GameState.Playing) return;
             State = GameState.GameOver;
-            CaughtBy = clown != null && clown.profile != null ? clown.profile.displayName : "un payaso";
+            CaughtBy = clown != null && clown.profile != null ? clown.profile.displayName : Loc.T("un payaso");
             GameUI.Jumpscare(clown);
             StartCoroutine(EscapeCaughtRoutine());
         }
@@ -884,14 +884,14 @@ namespace Sotano6.Core
             EscapeScatterClowns(rng, area.Id, cell);
             State = GameState.Playing;
             SetCursorLocked(true);
-            string left = run.Lives == 1 ? "Es la última noche" : $"Te quedan {run.Lives} noches";
-            GameUI.ShowTitle($"NOCHE {run.NightNumber} DE {run.MaxLives}", run.Lives == 1 ? "Última noche. El payaso está furioso." : "El payaso es más rápido esta noche.");
+            string left = run.Lives == 1 ? Loc.T("Es la última noche") : Loc.F("Te quedan {0} noches", run.Lives);
+            GameUI.ShowTitle(Loc.F("NOCHE {0} DE {1}", run.NightNumber, run.MaxLives), Loc.T(run.Lives == 1 ? "Última noche. El payaso está furioso." : "El payaso es más rápido esta noche."));
             if (run.LadderRetracted)
             {
                 run.LadderRetracted = false;
-                GameUI.Toast($"Despertaste en: {roomName}. {left}. El payaso recogió la escalera de bomberos y escondió la palanca en otro lugar");
+                GameUI.Toast(Loc.F("Despertaste en: {0}. {1}. El payaso recogió la escalera de bomberos y escondió la palanca en otro lugar", Loc.T(roomName), left));
             }
-            else GameUI.Toast($"Despertaste en: {roomName}. {left}");
+            else GameUI.Toast(Loc.F("Despertaste en: {0}. {1}", Loc.T(roomName), left));
             yield return GameUI.Fade(0f, 0.8f);
         }
     }

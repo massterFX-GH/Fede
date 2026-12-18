@@ -1,3 +1,4 @@
+using Sotano6.Core;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -112,7 +113,9 @@ namespace Sotano6.Escape
         public static string[] ClownPool => new[] { "Duffy", "MiniMini", "Beta" };
 
         /// <summary>La regla del payaso de la noche: cambia cómo hay que jugar.</summary>
-        public static string HintFor(string clownId)
+        public static string HintFor(string clownId) => Loc.T(HintForEs(clownId));
+
+        static string HintForEs(string clownId)
         {
             switch (clownId)
             {

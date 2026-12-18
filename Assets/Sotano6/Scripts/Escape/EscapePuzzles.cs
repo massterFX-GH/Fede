@@ -194,9 +194,9 @@ namespace Sotano6.Escape
         public static List<string> Missing(EscapeRun run)
         {
             var list = new List<string>();
-            if (!run.CodeOpen) list.Add("el candado de 3 números");
-            if (run.Station != null && !run.Station.Done) list.Add($"el seguro ({run.Station.PartsName} en la {run.Station.Name.ToLower()})");
-            if (!run.Has(EscapeRun.FrontKey)) list.Add("la llave");
+            if (!run.CodeOpen) list.Add(Loc.T("el candado de 3 números"));
+            if (run.Station != null && !run.Station.Done) list.Add(Loc.F("el seguro ({0} en la {1})", Loc.T(run.Station.PartsName), Loc.T(run.Station.Name).ToLower()));
+            if (!run.Has(EscapeRun.FrontKey)) list.Add(Loc.T("la llave"));
             return list;
         }
 
@@ -204,7 +204,7 @@ namespace Sotano6.Escape
         {
             if (parts.Count == 0) return "";
             if (parts.Count == 1) return parts[0];
-            return string.Join(", ", parts.GetRange(0, parts.Count - 1)) + " y " + parts[parts.Count - 1];
+            return string.Join(", ", parts.GetRange(0, parts.Count - 1)) + (Loc.English ? " and " : " y ") + parts[parts.Count - 1];
         }
 
         /// <summary>Cosas por hacer que quedan en una zona (para el mapa).</summary>
@@ -231,21 +231,21 @@ namespace Sotano6.Escape
         public static string StoryText(EscapeRun run)
         {
             var clown = AI.ClownProfile.Get(run.ClownId);
-            string name = clown != null ? clown.displayName : "un payaso";
+            string name = clown != null ? clown.displayName : Loc.T("un payaso");
             string who = run.Character != null ? run.Character.Name : "Fede";
-            return $"La grabación terminó tarde y todos se quedaron a dormir en la casa de Fede.\n\n" +
-                   $"{who} despierta a mitad de la noche. La casa está en silencio, las luces parpadean " +
+            return Loc.F("La grabación terminó tarde y todos se quedaron a dormir en la casa de Fede.\n\n" +
+                   "{0} despierta a mitad de la noche. La casa está en silencio, las luces parpadean " +
                    "y las puertas están cerradas por dentro… pero no fue nadie del grupo.\n\n" +
-                   $"Alguien dejó entrar a {name}. Anda caminando por la casa, de piso en piso, buscándote.\n\n" +
+                   "Alguien dejó entrar a {1}. Anda caminando por la casa, de piso en piso, buscándote.\n\n" +
                    "No hay señal. Nadie va a venir. Tienes que salir tú solo antes de que te encuentre.\n\n" +
-                   "Junto a ti flota una nota. Léela.";
+                   "Junto a ti flota una nota. Léela.", who, name);
         }
 
         public static string IntroText(EscapeRun run)
         {
             var sb = new System.Text.StringBuilder();
-            sb.Append("Si encontraste esto, ya despertaste. No hagas ruido.\n\n");
-            sb.Append("Esta noche hay DOS salidas abiertas (las demás están bloqueadas):\n");
+            sb.Append(Loc.T("Si encontraste esto, ya despertaste. No hagas ruido.")).Append("\n\n");
+            sb.Append(Loc.T("Esta noche hay DOS salidas abiertas (las demás están bloqueadas):")).Append("\n");
             foreach (var e in run.Exits)
             {
                 if (!e.Open) continue;
@@ -254,24 +254,24 @@ namespace Sotano6.Escape
                 {
                     var st = run.Station;
                     var stArea = st != null ? HouseArea.Get(st.Area) : null;
-                    sb.Append($"• PUERTA PRINCIPAL (planta baja): un candado de 3 números (cada número está en un papel como este, en pisos distintos), ");
-                    sb.Append($"un seguro que se abre al poner 2 {st?.PartsName} en la {st?.Name.ToLower()} ({stArea?.Name}) y la llave.\n");
+                    sb.Append(Loc.F("• PUERTA PRINCIPAL (planta baja): un candado de 3 números (cada número está en un papel como este, en pisos distintos), " +
+                        "un seguro que se abre al poner 2 {0} en la {1} ({2}) y la llave.", Loc.T(st?.PartsName), Loc.T(st?.Name)?.ToLower(), Loc.T(stArea?.Name))).Append("\n");
                 }
-                else sb.Append($"• {e.Name.ToUpper()} ({a?.Name}): necesita {e.How}. Están repartidos por toda la casa.\n");
+                else sb.Append(Loc.F("• {0} ({1}): necesita {2}. Están repartidos por toda la casa.", Loc.T(e.Name).ToUpper(), Loc.T(a?.Name), Loc.T(e.How))).Append("\n");
             }
-            sb.Append("• ESCALERA DE BOMBEROS (azotea → jardín): está trabada. Busca la PALANCA y ponla en el mecanismo de la azotea para bajarla.\n");
+            sb.Append(Loc.T("• ESCALERA DE BOMBEROS (azotea → jardín): está trabada. Busca la PALANCA y ponla en el mecanismo de la azotea para bajarla.")).Append("\n");
             sb.Append("\n").Append(EscapeRun.HintFor(run.ClownId)).Append("\n\n");
-            sb.Append($"Tienes {run.MaxLives} noches. Si te atrapa, despiertas en la noche siguiente y el payaso se vuelve más fuerte, pero lo que ya hiciste se queda.");
+            sb.Append(Loc.F("Tienes {0} noches. Si te atrapa, despiertas en la noche siguiente y el payaso se vuelve más fuerte, pero lo que ya hiciste se queda.", run.MaxLives));
             return sb.ToString();
         }
 
         public static string DigitText(ClueState c)
         {
-            string[] ord = { "PRIMER", "SEGUNDO", "TERCER" };
-            string which = c.Digit >= 0 && c.Digit < ord.Length ? ord[c.Digit] : "";
-            return $"{which} NÚMERO DEL CANDADO\n\n\n          {c.Written}\n\n\n" +
-                   (c.Written.Contains("+") || c.Written.Contains("-") ? "(Haz la cuenta.)" :
-                    c.Written.StartsWith("|") ? "(Cuenta las rayitas.)" : "");
+            string[] ord = { "PRIMER NÚMERO DEL CANDADO", "SEGUNDO NÚMERO DEL CANDADO", "TERCER NÚMERO DEL CANDADO" };
+            string which = c.Digit >= 0 && c.Digit < ord.Length ? Loc.T(ord[c.Digit]) : "";
+            return $"{which}\n\n\n          {c.Written}\n\n\n" +
+                   (c.Written.Contains("+") || c.Written.Contains("-") ? Loc.T("(Haz la cuenta.)") :
+                    c.Written.StartsWith("|") ? Loc.T("(Cuenta las rayitas.)") : "");
         }
 
         // ---------- Objetos en la escena ----------
@@ -360,7 +360,7 @@ namespace Sotano6.Escape
         public ClueState State;
         Vector3 _base;
 
-        public override string Prompt => State != null && State.Intro ? "Leer la nota" : State != null && State.Read ? "Leer el papel otra vez" : "Leer el papel";
+        public override string Prompt => Loc.T(State != null && State.Intro ? "Leer la nota" : State != null && State.Read ? "Leer el papel otra vez" : "Leer el papel");
 
         void Start() => _base = transform.position;
 
@@ -392,7 +392,7 @@ namespace Sotano6.Escape
                 return;
             }
             GameUI.OpenNote(EscapePuzzles.DigitText(State));
-            if (first) GameUI.Toast("Anotaste el número en tu nota (Tab para verla)");
+            if (first) GameUI.Toast(Loc.T("Anotaste el número en tu nota (Tab para verla)"));
         }
     }
 
@@ -407,10 +407,10 @@ namespace Sotano6.Escape
             {
                 var gm = GameManager.Instance;
                 if (State == null) return "";
-                if (State.Done) return $"{State.Name}: listo";
+                if (State.Done) return Loc.F("{0}: listo", Loc.T(State.Name));
                 if (gm != null && gm.Escape != null && EscapePuzzles.HasPart(gm.Escape))
-                    return $"Poner {State.PartName.ToLower()} ({State.Placed}/{State.Needed})";
-                return $"{State.Name}: faltan {State.Needed - State.Placed} {State.PartsName}";
+                    return Loc.F("Poner {0} ({1}/{2})", Loc.T(State.PartName).ToLower(), State.Placed, State.Needed);
+                return Loc.F("{0}: faltan {1} {2}", Loc.T(State.Name), State.Needed - State.Placed, Loc.T(State.PartsName));
             }
         }
 
@@ -423,7 +423,7 @@ namespace Sotano6.Escape
                 if (i.Held && !i.Used && i.Id.StartsWith(EscapePuzzles.PartPrefix)) { part = i; break; }
             if (part == null)
             {
-                GameUI.Toast($"Le faltan {State.Needed - State.Placed} {State.PartsName}. Búscalos por la casa");
+                GameUI.Toast(Loc.F("Le faltan {0} {1}. Búscalos por la casa", State.Needed - State.Placed, Loc.T(State.PartsName)));
                 return;
             }
             part.Used = true;
@@ -434,9 +434,9 @@ namespace Sotano6.Escape
                 HorrorAudio.PlayAt(State.Sound, transform.position, 1f, 30f);
                 // Hace ruido: el payaso lo puede oír.
                 NoiseSystem.Emit(transform.position, 12f, this);
-                GameUI.Toast(State.DoneText);
+                GameUI.Toast(Loc.T(State.DoneText));
             }
-            else GameUI.Toast($"Pusiste {State.PartName.ToLower()} ({State.Placed}/{State.Needed})");
+            else GameUI.Toast(Loc.F("Pusiste {0} ({1}/{2})", Loc.T(State.PartName).ToLower(), State.Placed, State.Needed));
         }
     }
 }

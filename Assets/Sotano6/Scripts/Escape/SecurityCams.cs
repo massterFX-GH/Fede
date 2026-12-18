@@ -366,7 +366,7 @@ namespace Sotano6.Escape
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", tint);
             mat.color = tint;
 
-            return new Feed { Area = a.Id, Room = r.Key, Label = a.Name == r.Name ? $"CAM {number} · {r.Name}" : $"CAM {number} · {a.Name} · {r.Name}", Cam = cam, Texture = tex, ScreenMat = mat, Infrared = ir };
+            return new Feed { Area = a.Id, Room = r.Key, Label = a.Name == r.Name ? $"CAM {number} · {Loc.T(r.Name)}" : $"CAM {number} · {Loc.T(a.Name)} · {Loc.T(r.Name)}", Cam = cam, Texture = tex, ScreenMat = mat, Infrared = ir };
         }
 
         void OnEnable()

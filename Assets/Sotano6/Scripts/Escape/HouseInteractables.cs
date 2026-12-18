@@ -111,7 +111,7 @@ namespace Sotano6.Escape
         Vector3 _base;
         float _phase;
 
-        public override string Prompt => "Recoger: " + (State != null ? State.Name : "objeto");
+        public override string Prompt => Loc.F("Recoger: {0}", Loc.T(State != null ? State.Name : "objeto"));
 
         void Start()
         {
@@ -138,7 +138,7 @@ namespace Sotano6.Escape
     {
         public AreaLink Link;
 
-        public override string Prompt => Link != null ? Link.Prompt : "";
+        public override string Prompt => Link != null ? Loc.T(Link.Prompt) : "";
 
         public override void Interact(PlayerController player)
         {
@@ -164,7 +164,7 @@ namespace Sotano6.Escape
                 if (!run.CodeOpen) return "Candado de la puerta: escribir los 3 números";
                 var missing = EscapePuzzles.Missing(run);
                 if (missing.Count == 0) return "Abrir la puerta principal y escapar";
-                return "Puerta principal: falta " + EscapePuzzles.Join(missing);
+                return Loc.F("Puerta principal: falta {0}", EscapePuzzles.Join(missing));
             }
         }
 
@@ -198,7 +198,7 @@ namespace Sotano6.Escape
             // Forcejear con la puerta hace mucho ruido.
             NoiseSystem.Emit(transform.position, 14f, this);
             HorrorAudio.PlayAt("sfx_puerta_bloqueada", transform.position, 1f);
-            GameUI.Toast("No abre. Falta " + EscapePuzzles.Join(missing));
+            GameUI.Toast(Loc.F("No abre. Falta {0}", EscapePuzzles.Join(missing)));
         }
 
         void TryCode(string entered)
@@ -211,7 +211,7 @@ namespace Sotano6.Escape
                 run.CodeOpen = true;
                 HorrorAudio.Play2D("sfx_candado", 1f);
                 var missing = EscapePuzzles.Missing(run);
-                GameUI.Toast(missing.Count == 0 ? "¡El candado se abrió! Ya puedes salir" : "¡El candado se abrió! Falta " + EscapePuzzles.Join(missing));
+                GameUI.Toast(missing.Count == 0 ? Loc.T("¡El candado se abrió! Ya puedes salir") : Loc.F("¡El candado se abrió! Falta {0}", EscapePuzzles.Join(missing)));
             }
             else
             {

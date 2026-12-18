@@ -197,7 +197,7 @@ namespace Sotano6.Escape
         public static List<string> Missing(ExitState e)
         {
             var list = new List<string>();
-            foreach (var n in e.Needs) if (!e.Placed.Contains(n)) list.Add(ItemName(n).ToLower());
+            foreach (var n in e.Needs) if (!e.Placed.Contains(n)) list.Add(Loc.T(ItemName(n)).ToLower());
             return list;
         }
 
@@ -286,11 +286,11 @@ namespace Sotano6.Escape
             {
                 var gm = GameManager.Instance;
                 if (State == null || gm == null || gm.Escape == null) return "";
-                if (!State.Open) return $"{State.Name}: bloqueada esta noche";
-                if (State.Ready) return $"Escapar: {State.Name.ToLower()}";
+                if (!State.Open) return Loc.F("{0}: bloqueada esta noche", Loc.T(State.Name));
+                if (State.Ready) return Loc.F("Escapar: {0}", Loc.T(State.Name).ToLower());
                 var held = HeldNeeded(gm.Escape);
-                if (held != null) return $"Usar {held.Name.ToLower()} ({State.Placed.Count}/{State.Needs.Count})";
-                return $"{State.Name}: falta {EscapePuzzles.Join(EscapeExits.Missing(State))}";
+                if (held != null) return Loc.F("Usar {0} ({1}/{2})", Loc.T(held.Name).ToLower(), State.Placed.Count, State.Needs.Count);
+                return Loc.F("{0}: falta {1}", Loc.T(State.Name), EscapePuzzles.Join(EscapeExits.Missing(State)));
             }
         }
 
@@ -303,7 +303,7 @@ namespace Sotano6.Escape
                 if (Time.time < _cooldown) return;
                 _cooldown = Time.time + 1.5f;
                 HorrorAudio.PlayAt("sfx_puerta_bloqueada", transform.position, 0.9f);
-                GameUI.Toast("Esta noche está bloqueada. Mira en tu nota cuáles salidas están abiertas");
+                GameUI.Toast(Loc.T("Esta noche está bloqueada. Mira en tu nota cuáles salidas están abiertas"));
                 return;
             }
             if (State.Ready)
@@ -316,7 +316,7 @@ namespace Sotano6.Escape
             {
                 if (Time.time < _cooldown) return;
                 _cooldown = Time.time + 1.5f;
-                GameUI.Toast($"Falta {EscapePuzzles.Join(EscapeExits.Missing(State))}");
+                GameUI.Toast(Loc.F("Falta {0}", EscapePuzzles.Join(EscapeExits.Missing(State))));
                 return;
             }
             held.Used = true;
@@ -328,9 +328,9 @@ namespace Sotano6.Escape
             if (State.Ready)
             {
                 HorrorAudio.PlayAt("sfx_cerradura_abrir", transform.position, 1f, 30f);
-                GameUI.Toast($"¡Listo! Ya puedes escapar por {State.Name.ToLower()}");
+                GameUI.Toast(Loc.F("¡Listo! Ya puedes escapar por {0}", Loc.T(State.Name).ToLower()));
             }
-            else GameUI.Toast($"Pusiste: {held.Name} ({State.Placed.Count}/{State.Needs.Count})");
+            else GameUI.Toast(Loc.F("Pusiste: {0} ({1}/{2})", Loc.T(held.Name), State.Placed.Count, State.Needs.Count));
         }
     }
 }
