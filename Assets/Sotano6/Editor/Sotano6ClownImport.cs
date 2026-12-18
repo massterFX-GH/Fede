@@ -11,6 +11,9 @@ namespace Sotano6.EditorTools
     /// </summary>
     public class Sotano6ClownImport : AssetPostprocessor
     {
+        // 2: raíz horneada en la pose en los payasos Generic (fuerza reimportar).
+        public override uint GetVersion() => 2;
+
         static bool IsRig(string path) => path.Replace('\\', '/').Contains("Sotano6/Clowns/Rig/");
         static bool IsClownTex(string path) => path.Replace('\\', '/').Contains("Sotano6/Clowns/Tex/");
 
@@ -34,6 +37,8 @@ namespace Sotano6.EditorTools
             mi.importBlendShapes = false;
             mi.animationCompression = ModelImporterAnimationCompression.Optimal;
             mi.resampleCurves = true;
+            // Sin nodo de raíz (no Hips): así la cadera conserva su movimiento en las tomas.
+            if (mi.animationType == ModelImporterAnimationType.Generic) mi.motionNodeName = "";
         }
 
         void OnPreprocessAnimation()
@@ -67,7 +72,17 @@ namespace Sotano6.EditorTools
                     c.heightFromFeet = true;
                     c.lockRootHeightY = true;
                 }
-                else c.keepOriginalPositionY = true;
+                else
+                {
+                    // Generic (payasos finales): todo el movimiento de la raíz va "horneado" en la pose, tal cual en Blender.
+                    // Sin esto Unity le quitaba a la cadera la bajada y el giro, y Mini Mini casi no se agachaba (18 dic).
+                    c.lockRootRotation = true;
+                    c.lockRootHeightY = true;
+                    c.lockRootPositionXZ = true;
+                    c.keepOriginalOrientation = true;
+                    c.keepOriginalPositionY = true;
+                    c.keepOriginalPositionXZ = true;
+                }
                 clips.Add(c);
             }
             if (clips.Count > 0) mi.clipAnimations = clips.ToArray();
