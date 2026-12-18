@@ -109,7 +109,9 @@ namespace Sotano6.AI
             // Payasos finales (18 dic): Bufo, Mini Mini y Roxy, con rig propio y tomas Idle, Walk, Run,
             // Stalk_crouch, Scare y Erratic_move. Los tres tienen arranques erráticos (pedido del usuario).
             var bufo = Make("Bufo", "Bufo", ClownRule.None, new Color(0.8f, 0.15f, 0.1f));
-            bufo.modelHeight = 1.85f;
+            // modelHeight se ajusta con los límites del renderer en la pose de reposo, que salen ~14 % más altos que
+            // la malla real: con 1.85 Bufo medía 1.62 m en Play. 2.11 => ~1.85 m reales (prueba del 18 dic).
+            bufo.modelHeight = 2.11f;
             bufo.eyeHeight = 1.72f;
             bufo.erraticEvery = 9f;      // espasmódico: le dan muy seguido
             bufo.erraticInChase = true;
@@ -119,7 +121,7 @@ namespace Sotano6.AI
 
             // Mini Mini: gigante (2.45 m) que ataca de frente. Se agacha al pasar por las puertas.
             var mini = Make("MiniMini", "Mini Mini", ClownRule.Mimic, new Color(0.12f, 0.2f, 0.7f));
-            mini.modelHeight = 2.45f;
+            mini.modelHeight = 2.69f;    // => ~2.45 m reales (con 2.45 medía 2.23 m)
             mini.eyeHeight = 2.28f;
             mini.erraticEvery = 22f;
             mini.canStalk = false;
@@ -133,7 +135,7 @@ namespace Sotano6.AI
 
             // Roxy: muñeca bajita con telequinesis (en el susto levita).
             var roxy = Make("Roxy", "Roxy", ClownRule.Telekinesis, new Color(0.85f, 0.35f, 0.6f));
-            roxy.modelHeight = 1.3f;
+            roxy.modelHeight = 1.54f;    // => ~1.3 m reales (con 1.3 medía 1.10 m)
             roxy.eyeHeight = 1.18f;
             roxy.erraticEvery = 16f;
             roxy.floatWhenSeen = true;   // pedido del usuario: al verte flota y se le encienden los ojos

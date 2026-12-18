@@ -14,7 +14,7 @@ namespace Sotano6.EditorTools
         static bool IsRig(string path) => path.Replace('\\', '/').Contains("Sotano6/Clowns/Rig/");
         static bool IsClownTex(string path) => path.Replace('\\', '/').Contains("Sotano6/Clowns/Tex/");
 
-        static readonly string[] Loops = { "idle", "walk", "run", "crawl", "standing", "looking", "crouch", "breath" };
+        static readonly string[] Loops = { "idle", "walk", "run", "crawl", "standing", "looking", "crouch", "breath", "erratic" };
         // Rig humanoide: así Beta (The Clown, sin animaciones propias) puede usar las de Duffy.
         static readonly string[] Humanoid = { "Duffy", "Beta" };
         static readonly string[] Skip = { "thriller", "tempmotion" };
@@ -61,8 +61,8 @@ namespace Sotano6.EditorTools
                 c.lockRootRotation = false;
                 if (humanoid)
                 {
-                    // Altura del cuerpo según los pies, no la original del archivo
-                    // (las tomas de Duffy guardan la cadera a 10 m: a Beta lo mandaban al cielo).
+                    // Altura del cuerpo según los pies, no la original del archivo: Duffy trae la cadera a 10 m
+                    // con escala rara y, al pasar la animación a otro modelo (Beta), quedaba flotando en el cielo.
                     c.keepOriginalPositionY = false;
                     c.heightFromFeet = true;
                     c.lockRootHeightY = true;
@@ -81,7 +81,8 @@ namespace Sotano6.EditorTools
             bool normal = n.EndsWith("_n");
             ti.textureType = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
             ti.sRGBTexture = !normal && !n.EndsWith("_ms");
-            // Las de Beta (_4_/_5_MIGK*) vienen con UV en otra casilla: con Clamp salía de un solo color.
+            // Las de Beta (The Clown, _4_/_5_MIGK*) vienen con UV en otra casilla (u -16..-15, v 16..17):
+            // con Clamp todo el modelo salía de un solo color y el pelo transparente. Necesitan Repeat.
             ti.wrapMode = n.Contains("MIGK") ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
             ti.mipmapEnabled = true;
             ti.anisoLevel = 2;
