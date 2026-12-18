@@ -107,7 +107,7 @@ namespace Sotano6.Escape
             var screen = new Rect(0, 0, Screen.width, Screen.height);
             DrawPhoto(screen, 0.55f);
             float h = Screen.height;
-            DrawPhrase(new Rect(Screen.width * 0.66f, h * 0.70f, Screen.width * 0.32f, h * 0.14f), 0.85f, Mathf.RoundToInt(h * 0.045f));
+            DrawPhrase(new Rect(Screen.width * 0.72f, h * 0.70f, Screen.width * 0.26f, h * 0.14f), 0.85f, Mathf.RoundToInt(h * 0.045f));
         }
     }
 }
