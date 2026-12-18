@@ -23,6 +23,9 @@ namespace Sotano6.Escape
 
         const float RefHeight = 720f;
 
+        /// <summary>True mientras está abierta la elección de integrante.</summary>
+        public static bool Selecting => _instance != null && _instance._selecting;
+
         /// <summary>Abre la pantalla para elegir integrante (botón del menú principal).</summary>
         public static void OpenSelect()
         {
@@ -30,6 +33,10 @@ namespace Sotano6.Escape
             if (gm == null) return;
             var ui = Ensure(gm);
             ui._selecting = true;
+            // Recuerda al último integrante con el que jugaste.
+            var all = Characters.All;
+            for (int i = 0; i < all.Length; i++)
+                if (all[i].Id == Progress.LastCharacter && Characters.Unlocked(all[i])) ui._selected = i;
             gm.SetCursorLocked(false);
         }
 
@@ -127,6 +134,7 @@ namespace Sotano6.Escape
                         DrawCaptions(w, h);
                         DrawReading(w);
                         DrawHideWarning(gm, w, h);
+                        DrawTip(w);
                     }
                     if (gm.State == GameManager.GameState.Playing) overlay = DrawPuzzles(gm, run, w, h);
                 }

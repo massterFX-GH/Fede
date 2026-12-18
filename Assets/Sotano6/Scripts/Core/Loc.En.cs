@@ -150,6 +150,49 @@ namespace Sotano6.Core
             A("Normal", "Normal");
             A("Backrooms", "Backrooms");
 
+            // ---- Récords, consejos y pintadas (18 dic) ----
+            A("Récords", "Records");
+            A("RÉCORDS", "RECORDS");
+            A("Álbum", "Album");
+            A("Escapes", "Escapes");
+            A("Finales encontrados", "Endings found");
+            A("{0} de {1}", "{0} of {1}");
+            A("Noches jugadas", "Nights played");
+            A("Veces que te atraparon", "Times you got caught");
+            A("Mejor tiempo", "Best time");
+            A("Racha del reto del día", "Daily challenge streak");
+            A("{0} días (mejor: {1})", "{0} days (best: {1})");
+            A("Hoy ya ganaste el reto. ¡Vuelve mañana!", "You already won today's challenge. Come back tomorrow!");
+            A("Gana el reto de hoy para no perder la racha.", "Win today's challenge to keep your streak.");
+            A("Por integrante", "By character");
+            A("{0} escapes · mejor {1}", "{0} escapes · best {1}");
+            A("Consejo", "Tip");
+            A("Consejos para principiantes", "Beginner tips");
+            A("Muévete con el lado izquierdo de la pantalla y mira con el derecho.", "Move with the left side of the screen and look with the right side.");
+            A("Muévete con WASD y mira con el ratón. Shift para correr (hace ruido).", "Move with WASD and look with the mouse. Shift to run (it makes noise).");
+            A("Busca objetos que sirvan para escapar. Tócalos para recogerlos.", "Look for things that help you escape. Tap them to pick them up.");
+            A("Busca objetos que sirvan para escapar. Apunta y presiona E para recogerlos.", "Look for things that help you escape. Aim and press E to pick them up.");
+            A("¡Bien! Lo llevas en las manos. Abre la nota para ver dónde se usa.", "Nice! It's in your hands. Open the note to see where it goes.");
+            A("¡Bien! Lo llevas en las manos. Presiona Tab para ver la nota y saber dónde se usa.", "Nice! It's in your hands. Press Tab to check the note and see where it goes.");
+            A("Un payaso anda cerca. No corras: escóndete en un clóset o bajo la cama hasta que se vaya.", "A clown is nearby. Don't run: hide in a closet or under the bed until it leaves.");
+            A("Si viene a revisar tu escondite, mantén el botón de agacharte para aguantar la respiración.", "If it comes to check your hiding spot, hold the crouch button to hold your breath.");
+            A("Si viene a revisar tu escondite, mantén Ctrl para aguantar la respiración.", "If it comes to check your hiding spot, hold Ctrl to hold your breath.");
+            A("La linterna se está gastando. Apágala cuando no la necesites.", "Your flashlight is running low. Turn it off when you don't need it.");
+            A("La linterna se está gastando. Apágala con F cuando no la necesites.", "Your flashlight is running low. Press F to turn it off when you don't need it.");
+            A("Te atrapó, pero aún tienes más noches. Lo que llevabas se quedó donde te atrapó.", "It caught you, but you still have more nights. What you were carrying stayed where you got caught.");
+            A("NO ESTÁS SOLO", "YOU ARE NOT ALONE");
+            A("ÉL TE ESCUCHA", "HE CAN HEAR YOU");
+            A("NO CORRAS", "DON'T RUN");
+            A("SALGAN DEL SÓTANO", "GET OUT OF THE BASEMENT");
+            A("¿QUIÉN APAGÓ LA LUZ?", "WHO TURNED OFF THE LIGHTS?");
+            A("LA PUERTA DE GIS NO ESTABA AYER", "THE CHALK DOOR WASN'T HERE YESTERDAY");
+            A("NO ABRAS LOS OJOS", "DON'T OPEN YOUR EYES");
+            A("CUENTA HASTA 6", "COUNT TO 6");
+            A("AQUÍ NADIE DUERME", "NOBODY SLEEPS HERE");
+            A("ALFA ESTÁ MIRANDO", "ALFA IS WATCHING");
+            A("YO SÍ ESCAPÉ", "I DID ESCAPE");
+            A("NO MIRES ATRÁS", "DON'T LOOK BACK");
+
             // ---- Nombres propios: se quedan igual (así no se reportan como faltantes) ----
             foreach (var n in new[] { "SÓTANO 6", "Fede", "Ian Lucas", "Iván", "Óscar", "Boom", "Arenovitz", "Beta", "Alfa",
                                       "Duffy", "Mini Mini", "Dindon", "Colorín", "Mini Mini.exe", "Club Misterio" })

@@ -206,6 +206,9 @@ namespace Sotano6.Escape
             Fill(new Rect(0, 0, w, h), Color.black);
             float t = Time.unscaledTime - _overlayOpened;
             float a = Mathf.Clamp01(t / 1.2f);
+            // Pantalla de carga: foto de la casa muy oscura detrás del texto y una pintada abajo.
+            MenuBackdrop.DrawPhoto(new Rect(0, 0, w, h), 1f - 0.22f * a);
+            MenuBackdrop.DrawPhrase(new Rect(w * 0.62f, h - 170, w * 0.34f, 70), a * 0.9f, 30);
             var head = new GUIStyle(_paperHead) { fontSize = 34 };
             head.normal.textColor = new Color(0.75f, 0.08f, 0.06f, a);
             var body = new GUIStyle(_paper) { fontSize = 22, alignment = TextAnchor.UpperCenter };

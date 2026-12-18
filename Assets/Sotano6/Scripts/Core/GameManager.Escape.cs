@@ -127,6 +127,9 @@ namespace Sotano6.Core
             // La linterna empieza a medias (más llena en fácil, más vacía en difícil).
             _player.AddBattery(-1f);
             _player.AddBattery(EscapeDifficulty.Battery(diff));
+            Progress.RunStarted(run);
+            Tutorial.Begin(run);
+            MenuBackdrop.Shuffle();
 
             EscapeBuildHouse();
             EscapeEnterArea(area, FloorBuilder.CellCenter(cell) + Vector3.up * 0.05f, wakeYaw);
@@ -793,6 +796,7 @@ namespace Sotano6.Core
             run.EndTime = Time.time;
             run.ExitUsed = exitId;
             EscapeExits.Record(run, exitId, run.EndTime - run.StartTime);
+            Progress.Won(run, run.EndTime - run.StartTime);
             var key = run.Item(EscapeRun.FrontKey);
             if (key != null) key.Used = true;
             HorrorAudio.Play2D("sfx_porton_cochera", 0.8f);
@@ -861,6 +865,8 @@ namespace Sotano6.Core
             }
             run.Lives--;
             run.Catches++;
+            Progress.Caught();
+            Tutorial.OnCaught();
 
             yield return new WaitForSecondsRealtime(2.2f);
             if (run.Lives <= 0)

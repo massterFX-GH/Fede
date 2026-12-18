@@ -25,6 +25,9 @@ namespace Sotano6.Gameplay
 
         public void SetPower(float energy) => _power = energy;
 
+        /// <summary>Parpadeo forzado unos segundos (un payaso pasa cerca).</summary>
+        public void Scare(float seconds) => _flickerUntil = Mathf.Max(_flickerUntil, Time.time + seconds);
+
         void Update()
         {
             if (_power <= 0.001f)

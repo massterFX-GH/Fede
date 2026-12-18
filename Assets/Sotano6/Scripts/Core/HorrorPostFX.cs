@@ -73,6 +73,7 @@ namespace Sotano6.Core
             _color.contrast.Override(12f);
             _color.postExposure.Override(Mobile ? 1.1f : 0.9f); // los teléfonos se ven más oscuros
 
+            StartAtmos(profile);
             EnablePostOnCamera();
             CreateDust();
 
@@ -210,6 +211,8 @@ namespace Sotano6.Core
                 _chroma.intensity.Override(0.08f + Danger * 0.6f);
                 _grain.intensity.Override(0.35f + Danger * 0.4f);
             }
+
+            UpdateAtmos(gm);
 
             if (_drone != null) _drone.pitch = 1f - Danger * 0.15f;
 

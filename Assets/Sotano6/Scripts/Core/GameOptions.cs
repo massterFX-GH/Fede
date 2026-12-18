@@ -39,6 +39,22 @@ namespace Sotano6.Core
             set { PlayerPrefs.SetInt(P + "vibra", value ? 1 : 0); PlayerPrefs.Save(); }
         }
 
+        /// <summary>Consejos para principiantes (tutorial de la primera noche). Al volver a prenderlos se repiten.</summary>
+        public static bool Tips
+        {
+            get => PlayerPrefs.GetInt(P + "consejos", 1) == 1;
+            set
+            {
+                if (value == Tips) return;
+                PlayerPrefs.SetInt(P + "consejos", value ? 1 : 0);
+                if (value) PlayerPrefs.SetInt(P + "consejos_ver", TipsVersion + 1);
+                PlayerPrefs.Save();
+            }
+        }
+
+        /// <summary>Sube cada vez que se vuelven a prender los consejos: el tutorial los muestra otra vez.</summary>
+        public static int TipsVersion => PlayerPrefs.GetInt(P + "consejos_ver", 0);
+
         /// <summary>Idioma: la primera vez se toma el del sistema (español si no es inglés).</summary>
         public static Language Language
         {

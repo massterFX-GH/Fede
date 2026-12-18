@@ -9,7 +9,7 @@ namespace Sotano6.Escape
     /// </summary>
     public partial class EscapeUI
     {
-        enum Panel { None, Options, Album }
+        enum Panel { None, Options, Album, Records }
 
         Panel _panel;
         StoryPiece _albumOpen;
@@ -53,7 +53,18 @@ namespace Sotano6.Escape
             var box = new Rect(w / 2 - 330, 60, 660, h - 120);
             Fill(box, new Color(0.08f, 0.06f, 0.08f, 1f));
             if (_panel == Panel.Options) DrawOptions(box);
+            else if (_panel == Panel.Records) DrawRecords(box);
             else DrawAlbum(box);
+            // Álbum y récords comparten botón: se cambia de uno a otro arriba a la derecha.
+            if (_panel == Panel.Album || _panel == Panel.Records)
+            {
+                bool rec = _panel == Panel.Records;
+                if (GUI.Button(new Rect(box.xMax - 160, box.y + 16, 144, 36), Loc.T(rec ? "Álbum" : "Récords"), new GUIStyle(_button) { fontSize = 18 }))
+                {
+                    _panel = rec ? Panel.Album : Panel.Records;
+                    _albumOpen = null;
+                }
+            }
             if (GUI.Button(new Rect(box.xMax - 150, box.yMax - 56, 136, 44), Loc.T("Cerrar"), new GUIStyle(_button) { fontSize = 20 }))
             {
                 if (_panel == Panel.Album && _albumOpen != null) _albumOpen = null;
@@ -86,6 +97,8 @@ namespace Sotano6.Escape
             GameOptions.Subtitles = Toggle(new Rect(x, y, box.width - 80, 34), GameOptions.Subtitles, Loc.T("Subtítulos de sonidos (risas, pasos, portazos…)"));
             y += 50;
             GameOptions.Vibration = Toggle(new Rect(x, y, box.width - 80, 34), GameOptions.Vibration, Loc.T("Vibración en el celular cuando el payaso está cerca"));
+            y += 50;
+            GameOptions.Tips = Toggle(new Rect(x, y, box.width - 80, 34), GameOptions.Tips, Loc.T("Consejos para principiantes"));
             y += 60;
 
             GUI.Label(new Rect(x, y, lw, 30), Loc.T("Idioma"), lab);
@@ -142,6 +155,40 @@ namespace Sotano6.Escape
             GUI.EndScrollView();
         }
 
+        void DrawRecords(Rect box)
+        {
+            GUI.Label(new Rect(box.x, box.y + 12, box.width, 50), Loc.T("RÉCORDS"), _big);
+            float x = box.x + 40, y = box.y + 80, cw = box.width - 80;
+            var lab = new GUIStyle(_label) { fontSize = 19 };
+            var small = new GUIStyle(_small) { fontSize = 16 };
+            string best = EscapeExits.BestTime > 0f ? EscapeExits.Clock(EscapeExits.BestTime) : "—";
+            void Row(string a, string b)
+            {
+                GUI.Label(new Rect(x, y, cw * 0.62f, 28), a, lab);
+                GUI.Label(new Rect(x + cw * 0.62f, y, cw * 0.38f, 28), b, lab);
+                y += 30;
+            }
+            Row(Loc.T("Escapes"), Characters.Escapes.ToString());
+            Row(Loc.T("Finales encontrados"), Loc.F("{0} de {1}", EscapeExits.EndingsFound, EscapeExits.AllIds.Length));
+            Row(Loc.T("Noches jugadas"), Progress.RunsPlayed.ToString());
+            Row(Loc.T("Veces que te atraparon"), Progress.TimesCaught.ToString());
+            Row(Loc.T("Mejor tiempo"), best);
+            Row(Loc.T("Racha del reto del día"), Loc.F("{0} días (mejor: {1})", Progress.DailyStreak, Progress.BestStreak));
+            GUI.Label(new Rect(x, y, cw, 24), Loc.T(Progress.DailyWonToday ? "Hoy ya ganaste el reto. ¡Vuelve mañana!" : "Gana el reto de hoy para no perder la racha."), small);
+            y += 40;
+
+            GUI.Label(new Rect(x, y, cw, 28), Loc.T("Por integrante"), new GUIStyle(_label) { fontSize = 21, fontStyle = FontStyle.Bold });
+            y += 34;
+            foreach (var c in Characters.All)
+            {
+                string info = !Characters.Unlocked(c) ? Loc.F("Escapa {0} veces para desbloquear", c.UnlockEscapes)
+                    : Loc.F("{0} escapes · mejor {1}", Progress.CharEscapes(c.Id), Progress.CharBest(c.Id) > 0f ? EscapeExits.Clock(Progress.CharBest(c.Id)) : "—");
+                GUI.Label(new Rect(x, y, cw * 0.35f, 26), Loc.T(c.Name), new GUIStyle(_label) { fontSize = 18 });
+                GUI.Label(new Rect(x + cw * 0.35f, y, cw * 0.65f, 26), info, small);
+                y += 28;
+            }
+        }
+
         /// <summary>La pista que acabas de recoger, arriba al centro, sin pausar el juego.</summary>
         void DrawReading(float w)
         {
@@ -155,6 +202,24 @@ namespace Sotano6.Escape
             body.normal.textColor = new Color(0.15f, 0.12f, 0.1f);
             GUI.Label(new Rect(r.x + 18, r.y + 10, r.width - 36, 28), StoryAlbum.KindName(_reading.Kind) + " · " + Loc.T(_reading.Title), dark);
             GUI.Label(new Rect(r.x + 18, r.y + 42, r.width - 36, r.height - 50), Loc.T(_reading.Text), body);
+        }
+
+        /// <summary>Consejo del tutorial: arriba al centro (debajo de la pista del álbum si está abierta).</summary>
+        void DrawTip(float w)
+        {
+            string tip = Tutorial.Current;
+            if (tip == null) return;
+            float a = Tutorial.Alpha;
+            float y = _reading != null ? 228f : 70f;
+            var r = new Rect(w / 2 - 320, y, 640, 64);
+            Fill(r, new Color(0.05f, 0.04f, 0.06f, 0.78f * a));
+            Fill(new Rect(r.x, r.y, 6, r.height), new Color(1f, 0.78f, 0.2f, a));
+            var head = new GUIStyle(_small) { fontSize = 14, fontStyle = FontStyle.Bold };
+            head.normal.textColor = new Color(1f, 0.78f, 0.2f, a);
+            GUI.Label(new Rect(r.x + 16, r.y + 4, 200, 20), Loc.T("Consejo"), head);
+            var body = new GUIStyle(_wrap) { fontSize = 17 };
+            body.normal.textColor = new Color(1f, 1f, 1f, a);
+            GUI.Label(new Rect(r.x + 16, r.y + 22, r.width - 28, r.height - 24), tip, body);
         }
 
         /// <summary>Subtítulos de sonidos: abajo al centro, encima de la barra de objetos.</summary>
