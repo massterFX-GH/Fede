@@ -110,6 +110,14 @@ namespace Sotano6.Core
             return true;
         }
 
+        /// <summary>Roxy (telequinesis): cierra de golpe una puerta cerca de ti o tira algo en el cuarto de al lado.</summary>
+        public void EscapeTelekinesis(ClownBrain clown)
+        {
+            if (_escapeRun == null || _escapeArea == null || _player == null || _escapeBusy) return;
+            if (Random.value < 0.6f && ScareSlam()) return;
+            ScareFall();
+        }
+
         /// <summary>Algo se cae en el cuarto de al lado.</summary>
         void ScareFall()
         {

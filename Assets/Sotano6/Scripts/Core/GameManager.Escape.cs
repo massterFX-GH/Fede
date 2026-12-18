@@ -408,6 +408,16 @@ namespace Sotano6.Core
             var p = Object.Instantiate(ClownProfile.Get(id));
             switch (id)
             {
+                case "Bufo":
+                    // Espasmódico: arranques erráticos (ver ClownBrain.Erratic.cs). Oye bien.
+                    p.hearingMul = 1.3f;
+                    p.darkSightMul = 0.6f;
+                    break;
+                case "Roxy":
+                    // Telequinesis: portazos y cosas que caen cerca de ti cuando anda en tu piso.
+                    p.hearingMul = 1.15f;
+                    p.darkSightMul = 0.7f;
+                    break;
                 case "MiniMini":
                     // Ve en la oscuridad: la linterna no cambia nada.
                     p.darkSightMul = 1f;
@@ -431,6 +441,8 @@ namespace Sotano6.Core
             p.investigateSpeed = slow * 1.15f;
             p.chaseSpeed = slow * 3f;
             p.stareTime = EscapeDifficulty.Stare(diff);
+            // Mini Mini ataca de frente: casi no se detiene a mirarte.
+            if (id == "MiniMini") p.stareTime = Mathf.Max(0.5f, p.stareTime * 0.35f);
             p.sightRange *= EscapeDifficulty.Sight(diff) * (1f + 0.06f * k);
             p.hearingMul *= EscapeDifficulty.Hearing(diff) * (1f + 0.1f * k);
             p.loseSightTime *= EscapeDifficulty.LoseSight(diff);

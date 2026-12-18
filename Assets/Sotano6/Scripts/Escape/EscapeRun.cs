@@ -109,8 +109,8 @@ namespace Sotano6.Escape
         }
 
         /// <summary>Payasos que pueden tocar en una noche.</summary>
-        /// <remarks>Para el demo solo van los 3 payasos con modelo (Duffy, Mini Mini y Beta); Dindon y Colorín vuelven después.</remarks>
-        public static string[] ClownPool => new[] { "Duffy", "MiniMini", "Beta" };
+        /// <remarks>Solo los payasos con modelo: los finales (Bufo, Mini Mini y Roxy) más Duffy y Beta, que aún son provisionales.</remarks>
+        public static string[] ClownPool => new[] { "Bufo", "MiniMini", "Roxy", "Duffy", "Beta" };
 
         /// <summary>La regla del payaso de la noche: cambia cómo hay que jugar.</summary>
         public static string HintFor(string clownId) => Loc.T(HintForEs(clownId));
@@ -119,7 +119,9 @@ namespace Sotano6.Escape
         {
             switch (clownId)
             {
-                case "MiniMini": return "Mini Mini VE EN LA OSCURIDAD: apagar la linterna no te esconde. Y a veces imita la voz de un amigo… no le hagas caso.";
+                case "Bufo": return "Bufo SE MUEVE A SACUDIDAS: de pronto se frena y de pronto se lanza. No te confíes aunque se vea lejos.";
+                case "MiniMini": return "Mini Mini es GIGANTE y ATACA DE FRENTE: no se esconde a acecharte y ve en la oscuridad. A veces imita la voz de un amigo… no le hagas caso.";
+                case "Roxy": return "Roxy MUEVE COSAS SIN TOCARLAS: un portazo o algo que se cae cerca de ti quiere decir que anda en tu piso.";
                 case "Beta": return "Beta PONE TRAMPAS de globos por la casa: si revientas uno, te escucha. En la oscuridad le cuesta verte.";
                 case "Dindon": return "Algo aparece y desaparece por los pasillos";
                 case "Colorin": return "Hay globos por la casa. Si revientan, te va a oír";

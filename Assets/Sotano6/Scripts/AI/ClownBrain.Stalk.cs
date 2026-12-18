@@ -79,6 +79,7 @@ namespace Sotano6.AI
         /// <summary>Desde la patrulla: a veces se va a acechar. Devuelve true si empezó.</summary>
         bool TryStartStalk()
         {
+            if (!profile.canStalk) return false;
             if (Time.time < _stalkCooldown || _player == null || _player.IsHidden || !SameAreaAsPlayer) return false;
             // Si no encuentra rincón, lo vuelve a intentar en un rato.
             _stalkCooldown = Time.time + Random.Range(6f, 10f);

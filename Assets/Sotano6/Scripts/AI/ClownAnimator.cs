@@ -10,10 +10,12 @@ namespace Sotano6.AI
     /// Elige sola la animación según lo rápido que se mueve el payaso: quieto, caminar o correr,
     /// y el susto cuando atrapa al jugador. No necesita Animator Controller: usa Playables.
     /// Las animaciones se reconocen por el nombre de la toma (idle, walk, run, catch, jumpscare, screamer...).
+    /// Los payasos finales traen además Stalk_crouch (acechar agachado) y Erratic_move (arranque errático).
     /// </summary>
     public class ClownAnimator : MonoBehaviour
     {
-        enum Role { Idle, Walk, Run, Catch }
+        enum Role { Idle, Walk, Run, Catch, Stalk, Erratic }
+        const int RoleCount = 6;
 
         static readonly string[][] Keywords =
         {
@@ -21,6 +23,8 @@ namespace Sotano6.AI
             new[] { "walk" },
             new[] { "run", "crawl", "sprint" },
             new[] { "catch", "jumpscare", "screamer", "scare", "attack" },
+            new[] { "stalk", "crouch", "sneak" },
+            new[] { "erratic", "twitch", "spasm" },
         };
 
         [Tooltip("Velocidad (m/s) a la que la animación de caminar se ve natural.")]
@@ -30,8 +34,17 @@ namespace Sotano6.AI
 
         PlayableGraph _graph;
         AnimationMixerPlayable _mixer;
-        readonly AnimationClipPlayable[] _playables = new AnimationClipPlayable[4];
-        readonly AnimationClip[] _clips = new AnimationClip[4];
+        readonly AnimationClipPlayable[] _playables = new AnimationClipPlayable[RoleCount];
+        readonly AnimationClip[] _clips = new AnimationClip[RoleCount];
+        float _stalkBlend;
+        float _erraticBlend;
+
+        /// <summary>Acechando: va agachado (toma Stalk_crouch), quieto o caminando despacio.</summary>
+        public bool Stalking { get; set; }
+        /// <summary>0–1: se agacha para pasar bajo una puerta (payasos muy altos). Usa la misma toma de acecho.</summary>
+        public float Stoop { get; set; }
+        /// <summary>Arranque errático (toma Erratic_move).</summary>
+        public bool Erratic { get; set; }
         Vector3 _lastPos;
         float _speed;
         float _catchWeight;
@@ -60,6 +73,8 @@ namespace Sotano6.AI
                 for (int r = 0; r < Keywords.Length; r++)
                 {
                     if (_clips[r] != null) continue;
+                    // "Stalk_crouch" o "Erratic_move" no deben tomarse como otra cosa.
+                    if (r < (int)Role.Stalk && (n.Contains("stalk") || n.Contains("crouch") || n.Contains("erratic"))) continue;
                     foreach (var k in Keywords[r])
                         if (n.Contains(k)) { _clips[r] = clip; break; }
                 }
@@ -93,8 +108,8 @@ namespace Sotano6.AI
 
             _graph = PlayableGraph.Create("Payaso " + name);
             _graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
-            _mixer = AnimationMixerPlayable.Create(_graph, 4);
-            for (int r = 0; r < 4; r++)
+            _mixer = AnimationMixerPlayable.Create(_graph, RoleCount);
+            for (int r = 0; r < RoleCount; r++)
             {
                 var clip = _clips[r] != null ? _clips[r] : _clips[(int)Role.Idle];
                 _playables[r] = AnimationClipPlayable.Create(_graph, clip);
@@ -292,7 +307,16 @@ namespace Sotano6.AI
             _playables[(int)Role.Walk].SetSpeed(walkRate);
             _playables[(int)Role.Run].SetSpeed(runRate);
 
-            for (int r = 0; r < 3; r++) Loop(r);
+            // Agachado (acecho o puerta baja) y arranque errático, solo si el modelo trae esas tomas.
+            bool hasStalk = _clips[(int)Role.Stalk] != null, hasErratic = _clips[(int)Role.Erratic] != null;
+            float stalkTarget = hasStalk ? Mathf.Max(Stalking ? 1f : 0f, Mathf.Clamp01(Stoop)) : 0f;
+            _stalkBlend = Mathf.MoveTowards(_stalkBlend, stalkTarget, dt * 4f);
+            _erraticBlend = Mathf.MoveTowards(_erraticBlend, hasErratic && Erratic ? 1f : 0f, dt * 5f);
+            // Quieto y agachado casi no se mueve (solo respira); caminando, la toma avanza con el paso.
+            _playables[(int)Role.Stalk].SetSpeed(Mathf.Lerp(0.12f, Mathf.Clamp(_speed / Mathf.Max(0.3f, walkReference * 0.6f), 0.5f, 2f), _moveBlend));
+            _playables[(int)Role.Erratic].SetSpeed(Mathf.Clamp(0.85f + _speed / walkReference * 0.25f, 0.85f, 1.6f));
+
+            for (int r = 0; r < RoleCount; r++) if (r != (int)Role.Catch) Loop(r);
             Weights();
             ApplyHeadLook(dt);
         }
@@ -309,11 +333,15 @@ namespace Sotano6.AI
         void Weights()
         {
             float c = _catchWeight;
-            float move = _moveBlend * (1f - c);
-            _mixer.SetInputWeight((int)Role.Idle, (1f - _moveBlend) * (1f - c));
-            _mixer.SetInputWeight((int)Role.Walk, move * (1f - _walkRunBlend));
-            _mixer.SetInputWeight((int)Role.Run, move * _walkRunBlend);
+            float e = _erraticBlend * (1f - c);
+            float s = _stalkBlend * (1f - c) * (1f - _erraticBlend);
+            float rest = (1f - c) * (1f - _erraticBlend) * (1f - _stalkBlend);
+            _mixer.SetInputWeight((int)Role.Idle, (1f - _moveBlend) * rest);
+            _mixer.SetInputWeight((int)Role.Walk, _moveBlend * rest * (1f - _walkRunBlend));
+            _mixer.SetInputWeight((int)Role.Run, _moveBlend * rest * _walkRunBlend);
             _mixer.SetInputWeight((int)Role.Catch, c);
+            _mixer.SetInputWeight((int)Role.Stalk, s);
+            _mixer.SetInputWeight((int)Role.Erratic, e);
         }
 
         void OnDestroy()

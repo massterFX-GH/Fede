@@ -102,6 +102,12 @@ namespace Sotano6.Core
               "Duffy HAS SHARP EARS: he hears you from far away. Walk slowly and crouch. He has trouble seeing you in the dark.");
             A("Mini Mini VE EN LA OSCURIDAD: apagar la linterna no te esconde. Y a veces imita la voz de un amigo… no le hagas caso.",
               "Mini Mini SEES IN THE DARK: turning off your flashlight won't hide you. And sometimes he imitates a friend's voice… ignore it.");
+            A("Mini Mini es GIGANTE y ATACA DE FRENTE: no se esconde a acecharte y ve en la oscuridad. A veces imita la voz de un amigo… no le hagas caso.",
+              "Mini Mini is a GIANT who ATTACKS HEAD-ON: he doesn't hide to stalk you and he sees in the dark. Sometimes he imitates a friend's voice… ignore it.");
+            A("Bufo SE MUEVE A SACUDIDAS: de pronto se frena y de pronto se lanza. No te confíes aunque se vea lejos.",
+              "Bufo MOVES IN JERKS: suddenly he stops, suddenly he lunges. Don't relax even if he looks far away.");
+            A("Roxy MUEVE COSAS SIN TOCARLAS: un portazo o algo que se cae cerca de ti quiere decir que anda en tu piso.",
+              "Roxy MOVES THINGS WITHOUT TOUCHING THEM: a slammed door or something falling near you means she's on your floor.");
             A("Beta PONE TRAMPAS de globos por la casa: si revientas uno, te escucha. En la oscuridad le cuesta verte.",
               "Beta SETS balloon TRAPS around the house: if you pop one, he hears you. He has trouble seeing you in the dark.");
             A("Algo aparece y desaparece por los pasillos", "Something appears and disappears in the hallways");

@@ -195,7 +195,7 @@ namespace Sotano6.Core
 
             // ---- Nombres propios: se quedan igual (así no se reportan como faltantes) ----
             foreach (var n in new[] { "SÓTANO 6", "Fede", "Ian Lucas", "Iván", "Óscar", "Boom", "Arenovitz", "Beta", "Alfa",
-                                      "Duffy", "Mini Mini", "Dindon", "Colorín", "Mini Mini.exe", "Club Misterio" })
+                                      "Duffy", "Mini Mini", "Dindon", "Colorín", "Mini Mini.exe", "Club Misterio", "Bufo", "Roxy" })
                 if (!d.ContainsKey(n)) A(n, n);
 
             AddEscapeUi(A);

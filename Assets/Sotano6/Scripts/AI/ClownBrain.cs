@@ -150,6 +150,8 @@ namespace Sotano6.AI
             TickRule();
             TickFootsteps();
             UpdateHeadLook(sees);
+            TickErratic();
+            TickStoop();
             TryCatch();
         }
 
@@ -170,6 +172,8 @@ namespace Sotano6.AI
             if (!_animLooked) { _animCache = GetComponent<ClownAnimator>(); _animLooked = true; }
             if (_animCache == null) return;
             _animCache.LookTarget = sees && _player != null && (Current == State.Chase || Current == State.Stalk) ? _player.HeadPosition : (Vector3?)null;
+            // Acechando va agachado (toma Stalk_crouch).
+            _animCache.Stalking = Current == State.Stalk;
         }
 
         // ---------- Estados ----------
@@ -458,6 +462,15 @@ namespace Sotano6.AI
                     }
                     break;
 
+                case ClownRule.Telekinesis:
+                    if ((Current == State.Patrol || Current == State.Search) && _ruleTimer <= 0f && SameAreaAsPlayer &&
+                        Flat(_player.transform.position - transform.position).magnitude < 22f)
+                    {
+                        _ruleTimer = Random.Range(22f, 38f);
+                        GameManager.Instance.EscapeTelekinesis(this);
+                    }
+                    break;
+
                 case ClownRule.Balloons:
                     if (Current == State.Patrol && _ruleTimer <= 0f)
                     {
@@ -694,7 +707,7 @@ namespace Sotano6.AI
             transform.rotation = Quaternion.RotateTowards(transform.rotation, targetRot, profile.turnSpeed * Time.deltaTime);
             float alignment = Mathf.Clamp01(Vector3.Dot(transform.forward, dir));
             float factor = Mathf.Lerp(profile.cornerSpeedFactor, 1f, alignment * alignment);
-            transform.position += dir * (speed * factor * Time.deltaTime);
+            transform.position += dir * (speed * factor * ErraticSpeedMul() * Time.deltaTime);
             // En los cuartos de alberca el piso tiene albercas hundidas: el payaso baja al agua y vuelve a subir.
             if (AreaId == Sotano6.Escape.HouseArea.Pools) FollowFloor();
         }

@@ -12,7 +12,8 @@ namespace Sotano6.AI
         Mimic,     // Mini Mini: imita la voz de un amigo para atraerte a una emboscada
         Teleport,  // Dindon: aparece en otro lugar cuando no lo miras
         Balloons,  // Colorín: va dejando globos que explotan y avisan a los demás
-        Summon     // Beta: cuando te ve, llama a todos los payasos del piso
+        Summon,    // Beta: cuando te ve, llama a todos los payasos del piso
+        Telekinesis // Roxy: mueve cosas sin tocarlas (portazos, objetos que caen cerca de ti)
     }
 
     /// <summary>Valores de un payaso. Se crea uno por payaso (Create → Sótano 6 → Perfil de payaso).</summary>
@@ -35,6 +36,14 @@ namespace Sotano6.AI
         public float modelYaw = 0f;
         [Tooltip("Modelos con rig humanoide: id de otro payaso del que toma las animaciones que le falten (ej. Beta usa las de Duffy).")]
         public string animFrom = "";
+
+        [Header("Personalidad")]
+        [Tooltip("Cada cuántos segundos (en promedio) le da un arranque errático: se sacude, se frena y se lanza (toma Erratic_move). 0 = nunca.")]
+        public float erraticEvery = 0f;
+        [Tooltip("También tiene arranques erráticos mientras te persigue (solo frenones: nunca pasa su tope de velocidad).")]
+        public bool erraticInChase = false;
+        [Tooltip("Se esconde a acechar en rincones oscuros. Mini Mini no: ataca de frente.")]
+        public bool canStalk = true;
 
         [Header("Velocidades (m/s)")]
         public float patrolSpeed = 1.8f;
@@ -95,16 +104,40 @@ namespace Sotano6.AI
             var duffy = Make("Duffy", "Duffy", ClownRule.None, new Color(0.85f, 0.1f, 0.12f));
             _library[duffy.id] = duffy;
 
+            // Payasos finales (18 dic): Bufo, Mini Mini y Roxy, con rig propio y tomas Idle, Walk, Run,
+            // Stalk_crouch, Scare y Erratic_move. Los tres tienen arranques erráticos (pedido del usuario).
+            var bufo = Make("Bufo", "Bufo", ClownRule.None, new Color(0.8f, 0.15f, 0.1f));
+            bufo.modelHeight = 1.85f;
+            bufo.eyeHeight = 1.72f;
+            bufo.erraticEvery = 9f;      // espasmódico: le dan muy seguido
+            bufo.erraticInChase = true;
+            bufo.turnSpeed = 190f;
+            bufo.cornerSpeedFactor = 0.45f;
+            _library[bufo.id] = bufo;
+
+            // Mini Mini: gigante (2.45 m) que ataca de frente. Se agacha al pasar por las puertas.
             var mini = Make("MiniMini", "Mini Mini", ClownRule.Mimic, new Color(0.12f, 0.2f, 0.7f));
-            mini.eyeHeight = 0.9f;
-            mini.scale = 0.9f;
-            mini.modelHeight = 1.15f;
+            mini.modelHeight = 2.45f;
+            mini.eyeHeight = 2.28f;
+            mini.erraticEvery = 22f;
+            mini.canStalk = false;
             mini.chaseSpeed = 5.6f;
-            mini.turnSpeed = 220f;
-            mini.cornerSpeedFactor = 0.55f;
-            mini.sightRange = 10f;
+            mini.turnSpeed = 120f;
+            mini.cornerSpeedFactor = 0.35f;
+            mini.sightRange = 15f;
+            mini.sightHalfAngle = 70f;
             mini.lockerCheckChance = 0.2f;
             _library[mini.id] = mini;
+
+            // Roxy: muñeca bajita con telequinesis (en el susto levita).
+            var roxy = Make("Roxy", "Roxy", ClownRule.Telekinesis, new Color(0.85f, 0.35f, 0.6f));
+            roxy.modelHeight = 1.3f;
+            roxy.eyeHeight = 1.18f;
+            roxy.erraticEvery = 16f;
+            roxy.turnSpeed = 200f;
+            roxy.cornerSpeedFactor = 0.6f;
+            roxy.lockerCheckChance = 0.4f;
+            _library[roxy.id] = roxy;
 
             var dindon = Make("Dindon", "Dindon", ClownRule.Teleport, new Color(0.15f, 0.6f, 0.2f));
             dindon.chaseSpeed = 4.6f;
