@@ -148,6 +148,9 @@ namespace Sotano6.Escape
             GUI.matrix = Matrix4x4.identity;
         }
 
+        bool _selNarrow;
+        Rect _selRow;
+
         void DrawSelect(GameManager gm, float w, float h)
         {
             Fill(new Rect(0, 0, w, h), new Color(0.02f, 0.01f, 0.02f, 1f));
@@ -176,7 +179,12 @@ namespace Sotano6.Escape
                 if (dd == cur) Fill(new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6), new Color(1f, 0.8f, 0.2f));
                 if (GUI.Button(r, EscapeDifficulty.Name(dd), diffStyle)) EscapeDifficulty.Current = dd;
             }
-            GUI.Label(new Rect(x0 + 520, dy + 4, w - x0 - 540, 30), EscapeDifficulty.Blurb(cur), new GUIStyle(_small) { fontSize = 15 });
+            // Pantalla angosta (celular): Opciones y Álbum no caben abajo a la izquierda sin encimarse con
+            // "Empezar", así que van en esta fila en lugar de la descripción de la dificultad.
+            _selNarrow = w / 2f - 350f < 230f;
+            _selRow = new Rect(x0 + 520, dy, Mathf.Max(200f, w - x0 - 540), 32);
+            if (!_selNarrow)
+                GUI.Label(new Rect(x0 + 520, dy + 4, w - x0 - 540, 30), EscapeDifficulty.Blurb(cur), new GUIStyle(_small) { fontSize = 15 });
 
             var chosen = all[_selected];
             bool unlocked = Characters.Unlocked(chosen);

@@ -32,9 +32,14 @@ namespace Sotano6.Escape
         {
             var st = new GUIStyle(_button) { fontSize = 18 };
             // En la selección van abajo a la izquierda (arriba está el título); en pausa, arriba a la derecha.
-            var opt = select ? new Rect(24, h - 104, 240, 32) : new Rect(w - 150f, 16, 134, 38);
+            // En pantallas angostas van en la fila de dificultad (ver DrawSelect).
+            float half = (_selRow.width - 10f) / 2f;
+            Rect opt, alb;
+            if (!select) { opt = new Rect(w - 150f, 16, 134, 38); alb = default; }
+            else if (_selNarrow) { opt = new Rect(_selRow.x, _selRow.y, half, 32); alb = new Rect(_selRow.x + half + 10f, _selRow.y, half, 32); }
+            else { float bw = Mathf.Min(240f, w / 2f - 350f - 40f); opt = new Rect(24, h - 104, bw, 32); alb = new Rect(24, h - 66, bw, 32); }
             if (GUI.Button(opt, Loc.T("Opciones"), st)) _panel = Panel.Options;
-            if (select && GUI.Button(new Rect(24, h - 66, 240, 32), Loc.F("Álbum {0}/{1}", StoryAlbum.FoundCount, StoryAlbum.All.Length), st))
+            if (select && GUI.Button(alb, Loc.F("Álbum {0}/{1}", StoryAlbum.FoundCount, StoryAlbum.All.Length), st))
             {
                 _panel = Panel.Album;
                 _albumOpen = null;
