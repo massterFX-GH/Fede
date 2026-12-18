@@ -84,11 +84,23 @@ namespace Sotano6.Escape
             {
                 if (!HouseArea.IsHouse(kv.Key) || kv.Value == null || kv.Value.Root == null) continue;
                 var done = new HashSet<Transform>();
+                var found = new List<(Transform t, int kind)>();
                 foreach (var t in kv.Value.Root.GetComponentsInChildren<Transform>(true))
                 {
                     var kind = ScreenKind(t.name);
                     if (kind == 0 || UnderAny(t, done)) continue;
                     done.Add(t);
+                    found.Add((t, kind));
+                }
+                // Una sola pantalla de cámaras por cuarto (pedido del usuario: no dos en el mismo cuarto). Primero los
+                // monitores; a la tele de un cuarto que ya tiene pantalla no se le pone.
+                found.Sort((a, b) => b.kind.CompareTo(a.kind));
+                var area = HouseArea.Get(kv.Key);
+                var rooms = new HashSet<char>();
+                foreach (var (t, kind) in found)
+                {
+                    var room = area != null ? area.RoomAt(FloorBuilder.WorldToCell(t.position - area.Origin)) : null;
+                    if (room != null && !rooms.Add(room.Key)) continue;
                     if (AddPanel(t, kind, k)) k++;
                 }
                 // Pantallas sueltas (figuras provisionales): cubos con material de pantalla.
@@ -241,12 +253,46 @@ namespace Sotano6.Escape
             var dir = lookAt - worldPos;
             dir.y = 0f;
             _wakeScreen.SetPositionAndRotation(worldPos, dir.sqrMagnitude > 0.01f ? Quaternion.LookRotation(dir) : Quaternion.identity);
+            // Que no quede metido en un mueble o una pared: prueba otros lugares alrededor de ti.
+            if (Blocked(_wakeScreen))
+            {
+                var original = worldPos;
+                bool placed = false;
+                for (int ring = 0; ring < 2 && !placed; ring++)
+                    for (int i = 0; i < 8 && !placed; i++)
+                    {
+                        float r = 1.3f + ring * 0.5f;
+                        var p = lookAt + Quaternion.Euler(0f, i * 45f + 22f, 0f) * Vector3.forward * r;
+                        p.y = original.y;
+                        var d = lookAt - p;
+                        d.y = 0f;
+                        _wakeScreen.SetPositionAndRotation(p, Quaternion.LookRotation(d));
+                        placed = !Blocked(_wakeScreen);
+                    }
+                if (!placed) _wakeScreen.SetPositionAndRotation(original, dir.sqrMagnitude > 0.01f ? Quaternion.LookRotation(dir) : Quaternion.identity);
+            }
             if (_wakeIndex >= 0 && _wakeIndex < _screens.Count)
             {
                 var sc = _screens[_wakeIndex];
                 sc.pos = sc.r != null ? sc.r.transform.position : worldPos;
                 _screens[_wakeIndex] = sc;
             }
+        }
+
+        /// <summary>¿El carrito choca con algo sólido (muro, mueble)? Ignora disparadores y lo suyo propio.</summary>
+        static bool Blocked(Transform cart)
+        {
+            var center = cart.position + Vector3.up * 0.8f;
+            var hits = Physics.OverlapBox(center, new Vector3(0.45f, 0.7f, 0.35f), cart.rotation, ~0, QueryTriggerInteraction.Ignore);
+            foreach (var h in hits)
+            {
+                if (h == null || h.transform.IsChildOf(cart)) continue;
+                if (h.GetComponentInParent<Sotano6.Player.PlayerController>() != null) continue;
+                // El piso no cuenta.
+                if (h.bounds.max.y < cart.position.y + 0.1f) continue;
+                return true;
+            }
+            return false;
         }
 
         Feed MakeFeed(HouseArea a, HouseRoom r, int number)

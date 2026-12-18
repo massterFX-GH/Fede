@@ -117,7 +117,7 @@ namespace Sotano6.Escape
                 var run = gm.Escape;
                 if (gm.State == GameManager.GameState.Playing || gm.State == GameManager.GameState.Transition)
                 {
-                    DrawHud(gm, run, w, h);
+                    if (!gm.EscapeCutscene) DrawHud(gm, run, w, h);
                     if (gm.State == GameManager.GameState.Playing) overlay = DrawPuzzles(gm, run, w, h);
                 }
                 else if (gm.State == GameManager.GameState.GameOver) overlay = DrawCaughtOrEnd(gm, run, w, h);
@@ -131,12 +131,12 @@ namespace Sotano6.Escape
 
         void DrawSelect(GameManager gm, float w, float h)
         {
-            Fill(new Rect(0, 0, w, h), new Color(0.02f, 0.01f, 0.02f, 0.94f));
+            Fill(new Rect(0, 0, w, h), new Color(0.02f, 0.01f, 0.02f, 1f));
             GUI.Label(new Rect(0, 20, w, 70), "ESCAPA DE LA CASA DE FEDE", _title);
             GUI.Label(new Rect(0, 84, w, 30), "Elige quién despierta y la dificultad. Cada partida cambian las salidas abiertas, los acertijos y el payaso.", new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter });
 
             var all = Characters.All;
-            float cw = Mathf.Min(360f, (w - 80f) / 3f), ch = 222f;
+            float cw = Mathf.Min(360f, (w - 80f) / 3f), ch = 216f;
             float x0 = (w - cw * 3 - 40f) / 2f, y0 = 120f;
             for (int i = 0; i < all.Length; i++)
             {
@@ -153,7 +153,7 @@ namespace Sotano6.Escape
             for (int d = 0; d < 3; d++)
             {
                 var dd = (Difficulty)d;
-                var r = new Rect(x0 + 120 + d * 130, dy, 120, 34);
+                var r = new Rect(x0 + 120 + d * 130, dy, 120, 32);
                 if (dd == cur) Fill(new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6), new Color(1f, 0.8f, 0.2f));
                 if (GUI.Button(r, EscapeDifficulty.Name(dd), diffStyle)) EscapeDifficulty.Current = dd;
             }
@@ -202,13 +202,13 @@ namespace Sotano6.Escape
             int[] values = { c.Speed, c.Stealth, c.Stamina, c.Battery, c.Strength };
             for (int i = 0; i < 5; i++)
             {
-                float y = r.y + 44 + i * 21;
+                float y = r.y + 42 + i * 20;
                 GUI.Label(new Rect(r.x + 14, y - 2, 110, 22), names[i], _small);
                 for (int k = 0; k < 5; k++)
                     Fill(new Rect(r.x + 124 + k * 26, y + 4, 22, 12), k < values[i] ? new Color(1f, 0.75f, 0.2f) : new Color(1f, 1f, 1f, 0.12f));
             }
-            GUI.Label(new Rect(r.x + 14, r.y + 152, r.width - 28, 22), c.PerkName, new GUIStyle(_small) { fontStyle = FontStyle.Bold });
-            GUI.Label(new Rect(r.x + 14, r.y + 172, r.width - 28, 48), c.PerkText, _wrap);
+            GUI.Label(new Rect(r.x + 14, r.y + 144, r.width - 28, 22), c.PerkName, new GUIStyle(_small) { fontStyle = FontStyle.Bold });
+            GUI.Label(new Rect(r.x + 14, r.y + 164, r.width - 28, 50), c.PerkText, _wrap);
 
             if (!unlocked)
             {

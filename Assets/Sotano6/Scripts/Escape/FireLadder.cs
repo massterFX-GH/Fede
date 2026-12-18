@@ -95,7 +95,7 @@ namespace Sotano6.Escape
             // Mecanismo con hueco para la palanca, sobre el pretil a un lado del pasillo.
             var mech = new GameObject("Mecanismo de la escalera").transform;
             mech.SetParent(t, false);
-            mech.localPosition = new Vector3(18.3f, 7.0f, 15.6f);
+            mech.localPosition = new Vector3(17.4f, 7.0f, 15.55f);
             Placeholder.Box("Caja", mech, new Vector3(0f, 0.25f, 0f), new Vector3(0.4f, 0.5f, 0.3f), rust, collider: false);
             Placeholder.Box("Ranura", mech, new Vector3(0f, 0.52f, 0f), new Vector3(0.08f, 0.04f, 0.16f), Placeholder.Mat("part_dark", new Color(0.07f, 0.07f, 0.08f), smoothness: 0.4f), collider: false);
             var lever = new GameObject("Palanca puesta").transform;
@@ -104,6 +104,17 @@ namespace Sotano6.Escape
             Placeholder.Box("Barra", lever, new Vector3(0f, 0.25f, 0f), new Vector3(0.05f, 0.5f, 0.05f), Placeholder.Mat("part_steel", new Color(0.55f, 0.56f, 0.58f), smoothness: 0.75f), collider: false);
             Placeholder.Shape(PrimitiveType.Sphere, "Perilla", lever, new Vector3(0f, 0.52f, 0f), Vector3.one * 0.09f, Placeholder.Mat("ladder_knob", LeverColor));
             lever.gameObject.SetActive(false);
+            // Foquito para que se vea el mecanismo en la oscuridad.
+            var ml = new GameObject("Luz del mecanismo").AddComponent<Light>();
+            ml.transform.SetParent(mech, false);
+            ml.transform.localPosition = new Vector3(0f, 1.1f, -0.4f);
+            ml.type = LightType.Point;
+            ml.range = 2.5f;
+            ml.intensity = 1.2f;
+            ml.color = new Color(1f, 0.7f, 0.4f);
+            ml.shadows = LightShadows.None;
+            Placeholder.Box("Letrero", mech, new Vector3(0f, 0.25f, -0.16f), new Vector3(0.3f, 0.12f, 0.01f),
+                Placeholder.Mat("ladder_sign", new Color(0.85f, 0.1f, 0.08f), new Color(0.4f, 0.03f, 0.02f)), collider: false);
             var mechUse = mech.gameObject.AddComponent<BoxCollider>();
             mechUse.isTrigger = true;
             mechUse.center = new Vector3(0f, 0.4f, 0f);
@@ -126,7 +137,10 @@ namespace Sotano6.Escape
             box.isTrigger = true;
             box.size = size;
             go.AddComponent<LadderClimb>().Init(this, down);
+            if (down) _topUse = box;
         }
+
+        BoxCollider _topUse;
 
         static void BuildSection(Transform parent, string name, Vector3 bottom, float height, Material mat)
         {
@@ -154,6 +168,8 @@ namespace Sotano6.Escape
         {
             _down = down;
             if (_lock != null) _lock.gameObject.SetActive(!down);
+            // Arriba solo se puede usar ya bajada; mientras, el aviso lo da el mecanismo.
+            if (_topUse != null) _topUse.enabled = down;
             SetMechanismLever(down);
             if (instant || !down)
             {

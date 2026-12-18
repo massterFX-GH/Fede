@@ -149,6 +149,9 @@ namespace Sotano6.AI
             return range / 0.6f / clip.length;
         }
 
+        /// <summary>Lo más rápido que puede caminar sin que los pies patinen (la animación a 3.2×).</summary>
+        public float MaxNaturalSpeed => walkReference * 3.2f;
+
         /// <summary>Hacia dónde gira la cabeza (el jugador cuando te ve); null = la deja como va la animación.</summary>
         public Vector3? LookTarget { get; set; }
         float _lookWeight;

@@ -17,6 +17,9 @@ namespace Sotano6.Core
         FireLadder _fireLadder;
         bool _escapeCutscene;
 
+        /// <summary>Hay una escena (la escalera cayendo): sin HUD ni control.</summary>
+        public bool EscapeCutscene => _escapeCutscene;
+
         /// <summary>La palanca va en cualquier zona menos la azotea (y menos <paramref name="avoidArea"/>).</summary>
         void EscapePlaceLever(System.Random rng, string avoidArea)
         {
@@ -57,6 +60,8 @@ namespace Sotano6.Core
         {
             _escapeCutscene = true;
             _player.enabled = false;
+            var prevState = State;
+            State = GameState.Transition;
             var camGo = new GameObject("Cámara: escalera de bomberos");
             var cam = camGo.AddComponent<Camera>();
             var pc = _player.Cam;
@@ -66,9 +71,29 @@ namespace Sotano6.Core
             cam.farClipPlane = 120f;
             if (pc != null) { cam.clearFlags = pc.clearFlags; cam.backgroundColor = pc.backgroundColor; }
             // Desde el jardín, mirando hacia la fachada y la azotea.
-            var from = new Vector3(25.5f, 1.6f, 29f);
-            var at = new Vector3(21f, 3.6f, 20.2f);
+            var from = new Vector3(25.5f, 2.2f, 28f);
+            var at = new Vector3(21f, 3.4f, 20.2f);
             camGo.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from));
+            // Lo que tape la escalera desde ahí (pérgola, muro de la terraza, árboles) se esconde durante la escena.
+            var hidden = new List<Renderer>();
+            var ladderRoot = _fireLadder.transform;
+            foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                if (r == null || !r.enabled || r.transform.IsChildOf(ladderRoot)) continue;
+                var b = r.bounds;
+                if (b.max.y < 0.25f || (b.center - from).sqrMagnitude > 30f * 30f) continue;
+                for (float y = 0.3f; y <= 7.5f; y += 0.6f)
+                {
+                    var target = new Vector3(21f, y, 20.3f);
+                    var ray = new Ray(from, target - from);
+                    if (b.IntersectRay(ray, out var dist) && dist < Vector3.Distance(from, target) - 0.35f)
+                    {
+                        r.enabled = false;
+                        hidden.Add(r);
+                        break;
+                    }
+                }
+            }
             var spot = new GameObject("Luz").AddComponent<Light>();
             spot.transform.SetParent(camGo.transform, false);
             spot.type = LightType.Spot;
@@ -88,6 +113,8 @@ namespace Sotano6.Core
                 yield return null;
             }
             Destroy(camGo);
+            foreach (var r in hidden) if (r != null) r.enabled = true;
+            if (State == GameState.Transition) State = prevState;
             _player.enabled = true;
             _escapeCutscene = false;
             GameUI.Toast("¡La escalera de bomberos bajó al jardín! Ya puedes usarla");

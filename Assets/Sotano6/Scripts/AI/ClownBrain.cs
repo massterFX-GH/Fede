@@ -338,6 +338,13 @@ namespace Sotano6.AI
 
             // Pedido del usuario: aunque te vea camina lento; si te ve más de 2 s seguidos, camina rápido.
             float speed = ChaseWalkSpeed * SpeedMul;
+            if (profile.stareTime > 0f)
+            {
+                // Nunca más rápido que tu carrera (ni con apagón) ni que lo que su animación aguanta sin patinar.
+                if (_player != null) speed = Mathf.Min(speed, _player.runSpeed * 0.9f);
+                if (!_animLooked) { _animCache = GetComponent<ClownAnimator>(); _animLooked = true; }
+                if (_animCache != null) speed = Mathf.Min(speed, _animCache.MaxNaturalSpeed);
+            }
             var flatDist = Flat(_player.transform.position - transform.position).magnitude;
             if (sees && flatDist < 7f)
             {
