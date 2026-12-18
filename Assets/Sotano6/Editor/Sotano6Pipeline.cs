@@ -47,6 +47,7 @@ namespace Sotano6.EditorTools
         {
             "Universal Render Pipeline/Lit",
             "Universal Render Pipeline/Particles/Unlit",
+            "Universal Render Pipeline/Unlit", // ojos de payaso y pantallas de cámaras (sin él, en web: shader nulo)
         };
 
         public void OnPreprocessBuild(BuildReport report) => Ensure();
