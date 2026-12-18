@@ -54,7 +54,9 @@ namespace Sotano6.Generation
         static readonly Dictionary<string, Material> Cache = new Dictionary<string, Material>();
         static readonly Dictionary<string, Texture2D> TexCache = new Dictionary<string, Texture2D>();
         static Shader _lit, _fx;
+        static Material _fxRef;
         static Texture2D _soft;
+        const string FxRefPath = "Sotano6/ShaderRefs/fx_additive";
 
         static Shader Lit
         {
@@ -142,7 +144,11 @@ namespace Sotano6.Generation
         {
             key = "fx_" + key;
             if (Cache.TryGetValue(key, out var m) && m != null) return m;
-            m = new Material(Fx) { name = "S6_" + key };
+            // Se copia de un material guardado (Resources/Sotano6/ShaderRefs/fx_additive) para que la variante
+            // transparente/aditiva del shader entre en la compilación: en web, sin un material que la use, se
+            // despojaba y los conos y el polvo salían opacos y sin textura.
+            if (_fxRef == null) _fxRef = Resources.Load<Material>(FxRefPath);
+            m = _fxRef != null ? new Material(_fxRef) { name = "S6_" + key } : new Material(Fx) { name = "S6_" + key };
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
             m.color = color;
             if (tex != null)
