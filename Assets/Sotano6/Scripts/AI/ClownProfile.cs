@@ -44,6 +44,8 @@ namespace Sotano6.AI
         public bool erraticInChase = false;
         [Tooltip("Se esconde a acechar en rincones oscuros. Mini Mini no: ataca de frente.")]
         public bool canStalk = true;
+        [Tooltip("Al verte o perseguirte usa la toma de correr (Roxy: Run_float, flota con las piernas colgando).")]
+        public bool floatWhenSeen = false;
 
         [Header("Velocidades (m/s)")]
         public float patrolSpeed = 1.8f;
@@ -134,6 +136,7 @@ namespace Sotano6.AI
             roxy.modelHeight = 1.3f;
             roxy.eyeHeight = 1.18f;
             roxy.erraticEvery = 16f;
+            roxy.floatWhenSeen = true;   // pedido del usuario: al verte flota y se le encienden los ojos
             roxy.turnSpeed = 200f;
             roxy.cornerSpeedFactor = 0.6f;
             roxy.lockerCheckChance = 0.4f;

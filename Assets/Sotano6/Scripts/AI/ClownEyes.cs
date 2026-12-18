@@ -5,6 +5,8 @@ namespace Sotano6.AI
     /// <summary>
     /// Ojos brillando del payaso: dos puntitos de luz en la cara que en la oscuridad es lo único que se ve.
     /// Brillan poco al patrullar, mucho al acechar quieto y se encienden de golpe cuando te ve.
+    /// Los payasos finales traen sus propios ojos (material &lt;Payaso&gt;_Ojos): en ese caso se usan esos, apagados o tenues
+    /// y muy brillantes mientras te ve (pedido del usuario para Roxy), en vez de los puntitos.
     /// </summary>
     public class ClownEyes : MonoBehaviour
     {
@@ -25,6 +27,7 @@ namespace Sotano6.AI
         float _flareUntil;
         float _k = 1f;
         float _blinkPhase;
+        readonly System.Collections.Generic.List<Material> _modelEyes = new System.Collections.Generic.List<Material>();
 
         public static ClownEyes Attach(ClownBrain brain)
         {
@@ -53,8 +56,12 @@ namespace Sotano6.AI
             var shader = Shader.Find("Universal Render Pipeline/Unlit");
             if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
             _mat = new Material(shader) { name = "S6_ojos" };
-            _left = MakeEye("OjoIzq");
-            _right = MakeEye("OjoDer");
+            if (UseModelEyes()) _color = new Color(1f, 0.95f, 0.85f);
+            else
+            {
+                _left = MakeEye("OjoIzq");
+                _right = MakeEye("OjoDer");
+            }
 
             var lg = new GameObject("BrilloOjos");
             lg.transform.SetParent(transform, false);
@@ -70,6 +77,36 @@ namespace Sotano6.AI
         void OnDestroy()
         {
             if (_mat != null) Destroy(_mat);
+            foreach (var m in _modelEyes) if (m != null) Destroy(m);
+        }
+
+        /// <summary>
+        /// Cambia los materiales *_Ojos del modelo por uno URP/Unlit propio (siempre incluido en el build) cuyo color
+        /// se sube por encima de 1 para que brille. Devuelve true si el modelo tiene ojos propios.
+        /// </summary>
+        bool UseModelEyes()
+        {
+            var unlit = Shader.Find("Universal Render Pipeline/Unlit");
+            if (unlit == null) return false;
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+            {
+                if (r is ParticleSystemRenderer) continue;
+                var mats = r.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    var src = mats[i];
+                    if (src == null || !src.name.ToLowerInvariant().Contains("_ojos")) continue;
+                    var m = new Material(unlit) { name = "S6_ojos_modelo" };
+                    var tex = src.HasProperty("_BaseMap") ? src.GetTexture("_BaseMap") : src.HasProperty("_MainTex") ? src.GetTexture("_MainTex") : null;
+                    if (tex != null) m.SetTexture("_BaseMap", tex);
+                    mats[i] = m;
+                    _modelEyes.Add(m);
+                    changed = true;
+                }
+                if (changed) r.sharedMaterials = mats;
+            }
+            return _modelEyes.Count > 0;
         }
 
         Transform MakeEye(string name)
@@ -100,6 +137,8 @@ namespace Sotano6.AI
                          : _brain.Current == ClownBrain.State.Chase ? 0.75f
                          : _brain.Stalking ? 0.6f
                          : 0.3f;
+            // Mientras te ve, encendidos al máximo.
+            if (_brain.CanSeeNow) target = Mathf.Max(target, 1.4f);
             if (Time.time < _flareUntil) target = 1.6f;
             _level = Mathf.MoveTowards(_level, target, Time.deltaTime * (target > _level ? 4f : 0.8f));
 
@@ -110,6 +149,13 @@ namespace Sotano6.AI
             c.a = 1f;
             if (_mat.HasProperty("_BaseColor")) _mat.SetColor("_BaseColor", c);
             else _mat.color = c;
+            if (_modelEyes.Count > 0)
+            {
+                // Ojos del modelo: casi apagados sin verte, encendidos (HDR, con bloom) al verte.
+                float e = (0.18f + _level * _level * 4f) * blink;
+                var ec = new Color(e, e * 0.97f, e * 0.92f, 1f);
+                foreach (var m in _modelEyes) m.SetColor("_BaseColor", ec);
+            }
             _glow.intensity = _level > 0.5f ? (_level - 0.5f) * 0.6f * blink : 0f;
 
             // Posición: en la cara, siguiendo el hueso de la cabeza si lo hay.
@@ -123,8 +169,11 @@ namespace Sotano6.AI
                 float h = p != null ? p.eyeHeight * p.scale : 1.7f;
                 basePos = transform.position + Vector3.up * h + fwd * 0.18f * _k;
             }
-            _left.position = basePos - right * spread * _k;
-            _right.position = basePos + right * spread * _k;
+            if (_left != null)
+            {
+                _left.position = basePos - right * spread * _k;
+                _right.position = basePos + right * spread * _k;
+            }
             _glow.transform.position = basePos + fwd * 0.35f * _k;
         }
     }

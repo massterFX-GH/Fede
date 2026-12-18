@@ -174,6 +174,7 @@ namespace Sotano6.AI
             _animCache.LookTarget = sees && _player != null && (Current == State.Chase || Current == State.Stalk) ? _player.HeadPosition : (Vector3?)null;
             // Acechando va agachado (toma Stalk_crouch).
             _animCache.Stalking = Current == State.Stalk;
+            _animCache.ForceRun = profile.floatWhenSeen && (Current == State.Chase || CanSeeNow);
         }
 
         // ---------- Estados ----------

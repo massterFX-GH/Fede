@@ -45,6 +45,8 @@ namespace Sotano6.AI
         public float Stoop { get; set; }
         /// <summary>Arranque errático (toma Erratic_move).</summary>
         public bool Erratic { get; set; }
+        /// <summary>Usa la toma de correr aunque vaya despacio (Roxy flota con Run_float al verte).</summary>
+        public bool ForceRun { get; set; }
         Vector3 _lastPos;
         float _speed;
         float _catchWeight;
@@ -297,7 +299,10 @@ namespace Sotano6.AI
 
             float targetMove = Mathf.InverseLerp(0.15f, walkReference * 0.6f, _speed);
             // Pedido del usuario: siempre caminando (nada de correr ni gatear); rápido = caminar más rápido.
-            float targetRun = 0f;
+            // Excepción: Roxy flota (Run_float) cuando te ve, aunque esté quieta mirándote.
+            bool forceRun = ForceRun && _clips[(int)Role.Run] != null && _clips[(int)Role.Run] != _clips[(int)Role.Walk];
+            float targetRun = forceRun ? 1f : 0f;
+            if (forceRun) targetMove = 1f;
             _moveBlend = Mathf.MoveTowards(_moveBlend, targetMove, dt * 4f);
             _walkRunBlend = Mathf.MoveTowards(_walkRunBlend, targetRun, dt * 3f);
 
