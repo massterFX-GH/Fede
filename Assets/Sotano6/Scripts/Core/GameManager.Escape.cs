@@ -405,6 +405,7 @@ namespace Sotano6.Core
         /// </summary>
         static ClownProfile EscapeClownProfile(string id, int night, Difficulty diff)
         {
+            id = ClownProfile.Final(id);
             var p = Object.Instantiate(ClownProfile.Get(id));
             switch (id)
             {

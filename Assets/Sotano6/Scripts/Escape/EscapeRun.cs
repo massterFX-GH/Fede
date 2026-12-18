@@ -109,23 +109,19 @@ namespace Sotano6.Escape
         }
 
         /// <summary>Payasos que pueden tocar en una noche.</summary>
-        /// <remarks>Solo los payasos con modelo: los finales (Bufo, Mini Mini y Roxy) más Duffy y Beta, que aún son provisionales.</remarks>
-        public static string[] ClownPool => new[] { "Bufo", "MiniMini", "Roxy", "Duffy", "Beta" };
+        /// <remarks>Solo los payasos finales (18 dic, el usuario: ya no se usa ninguno de los anteriores).</remarks>
+        public static string[] ClownPool => new[] { "Bufo", "MiniMini", "Roxy" };
 
         /// <summary>La regla del payaso de la noche: cambia cómo hay que jugar.</summary>
         public static string HintFor(string clownId) => Loc.T(HintForEs(clownId));
 
         static string HintForEs(string clownId)
         {
-            switch (clownId)
+            switch (Sotano6.AI.ClownProfile.Final(clownId))
             {
-                case "Bufo": return "Bufo SE MUEVE A SACUDIDAS: de pronto se frena y de pronto se lanza. No te confíes aunque se vea lejos.";
                 case "MiniMini": return "Mini Mini es GIGANTE y ATACA DE FRENTE: no se esconde a acecharte y ve en la oscuridad. A veces imita la voz de un amigo… no le hagas caso.";
                 case "Roxy": return "Roxy MUEVE COSAS SIN TOCARLAS: un portazo o algo que se cae cerca de ti quiere decir que anda en tu piso.";
-                case "Beta": return "Beta PONE TRAMPAS de globos por la casa: si revientas uno, te escucha. En la oscuridad le cuesta verte.";
-                case "Dindon": return "Algo aparece y desaparece por los pasillos";
-                case "Colorin": return "Hay globos por la casa. Si revientan, te va a oír";
-                default: return "Duffy TIENE OÍDO FINO: te oye desde muy lejos. Camina despacio y agáchate. En la oscuridad le cuesta verte.";
+                default: return "Bufo SE MUEVE A SACUDIDAS: de pronto se frena y de pronto se lanza. No te confíes aunque se vea lejos.";
             }
         }
     }

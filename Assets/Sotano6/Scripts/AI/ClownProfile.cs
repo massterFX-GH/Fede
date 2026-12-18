@@ -84,8 +84,26 @@ namespace Sotano6.AI
         public static ClownProfile Get(string id)
         {
             if (_library == null) BuildLibrary();
-            if (string.IsNullOrEmpty(id) || !_library.TryGetValue(id, out var p)) p = _library["Duffy"];
+            id = Final(id);
+            if (string.IsNullOrEmpty(id) || !_library.TryGetValue(id, out var p)) p = _library["Bufo"];
             return p;
+        }
+
+        /// <summary>
+        /// 18 dic, el usuario: ya no se usa ninguno de los payasos anteriores (Duffy, Beta, Dindon, Colorín; sus modelos
+        /// se quitaron del proyecto). Los lugares que aún los nombran (sótano infinito, aparición del prólogo) usan
+        /// uno de los finales: Bufo, Mini Mini o Roxy.
+        /// </summary>
+        public static string Final(string id)
+        {
+            switch (id)
+            {
+                case "Duffy": return "Bufo";
+                case "Beta": return "MiniMini";
+                case "Dindon":
+                case "Colorin": return "Roxy";
+                default: return id;
+            }
         }
 
         static ClownProfile Make(string id, string name, ClownRule rule, Color color)
