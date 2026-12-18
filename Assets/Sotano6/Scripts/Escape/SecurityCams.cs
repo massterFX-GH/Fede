@@ -101,7 +101,11 @@ namespace Sotano6.Escape
                 {
                     var room = area != null ? area.RoomAt(FloorBuilder.WorldToCell(t.position - area.Origin)) : null;
                     if (room != null && !rooms.Add(room.Key)) continue;
-                    if (AddPanel(t, kind, k)) k++;
+                    if (AddPanel(t, kind, k))
+                    {
+                        k++;
+                        if (room != null) _screenRooms.Add(kv.Key + ":" + room.Key);
+                    }
                 }
                 // Pantallas sueltas (figuras provisionales): cubos con material de pantalla.
                 foreach (var rend in kv.Value.Root.GetComponentsInChildren<Renderer>(true))
@@ -227,6 +231,16 @@ namespace Sotano6.Escape
             return true;
         }
 
+        readonly HashSet<string> _screenRooms = new HashSet<string>();
+
+        /// <summary>Ese cuarto ya tiene una pantalla de cámaras de la casa.</summary>
+        public bool RoomHasScreen(string area, char room) => _screenRooms.Contains(area + ":" + room);
+
+        public void HideWakeScreen()
+        {
+            if (_wakeScreen != null) _wakeScreen.gameObject.SetActive(false);
+        }
+
         Transform _wakeScreen;
         int _wakeIndex = -1;
 
@@ -250,6 +264,7 @@ namespace Sotano6.Escape
                 Placeholder.Box("Caja", tv, new Vector3(0f, 0.3f, -0.05f), new Vector3(0.78f, 0.56f, 0.3f), Placeholder.Mat("cctv_frame", new Color(0.04f, 0.04f, 0.045f), smoothness: 0.7f), collider: false);
                 if (AddPanel(tv, 1, Random.Range(0, Feeds.Count))) _wakeIndex = _screens.Count - 1;
             }
+            _wakeScreen.gameObject.SetActive(true);
             var dir = lookAt - worldPos;
             dir.y = 0f;
             _wakeScreen.SetPositionAndRotation(worldPos, dir.sqrMagnitude > 0.01f ? Quaternion.LookRotation(dir) : Quaternion.identity);

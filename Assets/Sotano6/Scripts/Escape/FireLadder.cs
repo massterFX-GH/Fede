@@ -24,8 +24,9 @@ namespace Sotano6.Escape
 
         // Puntos en el mundo (la azotea está en y 6.8; el jardín empieza en z 20.2 y x 20).
         public static Vector3 RoofStand => new Vector3(19.2f, 6.85f, 15.3f);
-        public static Vector3 YardStand => new Vector3(21f, 0.05f, 20.95f);
-        const float LadderX = 21f, LadderZ = 20.18f, Top = 7.0f, Mid = 3.5f;
+        public static Vector3 YardStand => new Vector3(20.6f, 0.05f, 21.35f);
+        // Por fuera del muro del jardín (que va en z 20.2), pegada al muro de ladrillo del vecino, lejos de la pérgola.
+        const float LadderX = 20.6f, LadderZ = 20.55f, Top = 7.0f, Mid = 3.5f;
 
         Transform _drop;
         Transform _lock;
@@ -52,18 +53,22 @@ namespace Sotano6.Escape
             var rust = Placeholder.Mat("ladder_rust", new Color(0.35f, 0.16f, 0.08f), smoothness: 0.25f);
 
             // Pasillo de rejilla: de la azotea hacia el norte, luego hacia el este hasta la escalera.
-            Placeholder.Box("Pasillo 1", t, new Vector3(19.2f, 6.92f, 18f), new Vector3(0.9f, 0.05f, 4.4f), steel, collider: false);
-            Placeholder.Box("Pasillo 2", t, new Vector3(20.15f, 6.92f, 19.75f), new Vector3(2.0f, 0.05f, 0.9f), steel, collider: false);
+            Placeholder.Box("Pasillo 1", t, new Vector3(19.2f, 6.92f, 18.1f), new Vector3(0.9f, 0.05f, 4.6f), steel, collider: false);
+            Placeholder.Box("Pasillo 2", t, new Vector3(19.9f, 6.92f, 20.1f), new Vector3(1.6f, 0.05f, 0.9f), steel, collider: false);
             for (int s = -1; s <= 1; s += 2)
             {
                 Placeholder.Box("Barandal", t, new Vector3(19.2f + 0.45f * s, 7.85f, 18f), new Vector3(0.04f, 0.04f, 4.4f), rust, collider: false);
                 for (int i = 0; i < 5; i++)
                     Placeholder.Box("Poste", t, new Vector3(19.2f + 0.45f * s, 7.4f, 16f + i * 1.0f), new Vector3(0.04f, 0.95f, 0.04f), rust, collider: false);
             }
-            Placeholder.Box("Barandal", t, new Vector3(20.15f, 7.85f, 20.2f), new Vector3(2.0f, 0.04f, 0.04f), rust, collider: false);
+            Placeholder.Box("Barandal", t, new Vector3(19.65f, 7.85f, 20.55f), new Vector3(1.1f, 0.04f, 0.04f), rust, collider: false);
 
             // Tramo fijo de arriba (de la orilla de la azotea a media fachada).
             BuildSection(t, "Tramo de arriba", new Vector3(LadderX, Mid, LadderZ), Top - Mid + 0.9f, steel);
+            // Soportes que la anclan a la fachada.
+            for (int i = 0; i < 3; i++)
+                for (int sd = -1; sd <= 1; sd += 2)
+                    Placeholder.Box("Soporte", t, new Vector3(LadderX + 0.25f * sd, Mid + 0.6f + i * 1.5f, (20f + LadderZ) / 2f), new Vector3(0.04f, 0.04f, LadderZ - 20f), rust, collider: false);
             // Tramo que cae: recogido, queda detrás del de arriba.
             _drop = new GameObject("Tramo que cae").transform;
             _drop.SetParent(t, false);

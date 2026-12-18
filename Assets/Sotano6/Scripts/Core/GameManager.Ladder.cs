@@ -71,8 +71,9 @@ namespace Sotano6.Core
             cam.farClipPlane = 120f;
             if (pc != null) { cam.clearFlags = pc.clearFlags; cam.backgroundColor = pc.backgroundColor; }
             // Desde el jardín, mirando hacia la fachada y la azotea.
-            var from = new Vector3(25.5f, 2.2f, 28f);
-            var at = new Vector3(21f, 3.4f, 20.2f);
+            // Desde el jardín, de lado (la pérgola queda fuera del cuadro).
+            var from = new Vector3(24.6f, 1.8f, 26.2f);
+            var at = new Vector3(20.6f, 3.3f, 20.55f);
             camGo.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from));
             // Lo que tape la escalera desde ahí (pérgola, muro de la terraza, árboles) se esconde durante la escena.
             var hidden = new List<Renderer>();
@@ -81,10 +82,11 @@ namespace Sotano6.Core
             {
                 if (r == null || !r.enabled || r.transform.IsChildOf(ladderRoot)) continue;
                 var b = r.bounds;
-                if (b.max.y < 0.25f || (b.center - from).sqrMagnitude > 30f * 30f) continue;
+                // Ni el piso, ni mallas enormes (muros combinados: esconderlas dejaría ver el vacío), ni donde está la cámara.
+                if (b.max.y < 0.25f || b.size.magnitude > 14f || b.Contains(from)) continue;
                 for (float y = 0.3f; y <= 7.5f; y += 0.6f)
                 {
-                    var target = new Vector3(21f, y, 20.3f);
+                    var target = new Vector3(20.6f, y, 20.6f);
                     var ray = new Ray(from, target - from);
                     if (b.IntersectRay(ray, out var dist) && dist < Vector3.Distance(from, target) - 0.35f)
                     {
@@ -137,10 +139,10 @@ namespace Sotano6.Core
             {
                 FireLadder.RoofStand,
                 new Vector3(19.2f, 7.95f, 16.2f),
-                new Vector3(19.2f, 7.0f, 19.5f),
-                new Vector3(21f, 7.0f, 19.7f),
-                new Vector3(21f, 6.6f, 20.75f),
-                new Vector3(21f, 0.05f, 20.75f),
+                new Vector3(19.2f, 7.0f, 20.0f),
+                new Vector3(20.6f, 7.0f, 20.1f),
+                new Vector3(20.6f, 6.6f, 21.0f),
+                new Vector3(20.6f, 0.05f, 21.0f),
                 FireLadder.YardStand,
             };
             if (!down) path.Reverse();
@@ -195,6 +197,9 @@ namespace Sotano6.Core
             var rot = Quaternion.Euler(0f, yaw, 0f);
             // A la derecha y un poco adelante (la nota flota justo al frente).
             var pos = center + rot * new Vector3(1.25f, 0f, 1.0f);
+            // Si el cuarto ya tiene pantalla de cámaras, no se pone otra (una sola por cuarto).
+            var room = area.RoomAt(cell);
+            if (room != null && _securityCams.RoomHasScreen(area.Id, room.Key)) { _securityCams.HideWakeScreen(); return; }
             _securityCams.PlaceWakeScreen(pos, center);
         }
     }
