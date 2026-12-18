@@ -170,6 +170,8 @@ namespace Sotano6.Core
                     yield return null;
                 }
             }
+            // Al llegar, mirando hacia el jardín (al bajar) o hacia la azotea (al subir), no a la pared.
+            _player.transform.rotation = Quaternion.LookRotation(down ? Vector3.forward : Vector3.back);
             if (cc != null) cc.enabled = true;
             _player.enabled = true;
             _escapeBusy = false;
