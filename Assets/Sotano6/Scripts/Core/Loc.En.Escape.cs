@@ -3,8 +3,9 @@ namespace Sotano6.Core
     /// <summary>Traducciones al inglés del modo escape: pantallas, nota, mapa, salidas, cuartos y avisos.</summary>
     public static partial class Loc
     {
-        static partial void AddEscapeUiPartial(System.Action<string, string> A)
+        static partial void AddEscapeUiPartial(System.Action<string, string> add)
         {
+            var A = add;
             // ---- Selección, final y HUD ----
             A("ESCAPA DE LA CASA DE FEDE", "ESCAPE FEDE'S HOUSE");
             A("Elige quién despierta y la dificultad. Cada partida cambian las salidas abiertas, los acertijos y el payaso.",
