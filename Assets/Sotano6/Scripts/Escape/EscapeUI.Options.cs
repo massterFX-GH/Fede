@@ -182,7 +182,7 @@ namespace Sotano6.Escape
                 : Loc.T("¡Viene a revisar! Mantén Ctrl para aguantar la respiración");
             var st = new GUIStyle(_label) { fontSize = 24, alignment = TextAnchor.MiddleCenter, wordWrap = true };
             st.normal.textColor = p.HoldingBreath ? new Color(0.7f, 0.9f, 1f) : new Color(1f, 0.3f, 0.25f);
-            var r = new Rect(w / 2 - 360, h * 0.3f, 720, 70);
+            var r = new Rect(w / 2 - 360, h * 0.33f, 720, 70);
             Fill(r, new Color(0f, 0f, 0f, 0.55f));
             GUI.Label(r, text, st);
         }

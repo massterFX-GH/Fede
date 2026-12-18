@@ -351,6 +351,45 @@ namespace Sotano6.Core
             A("Lleva las pelotas rojas y azules al agujero del escenario", "Take the red and blue balls to the hole on the stage");
             A("El ascensor pide un código de 3 cifras. Graba con el celular (R) para ver marcas ocultas", "The elevator asks for a 3-digit code. Record with your phone (R) to see hidden marks");
             A("Algo se mueve en la casa… busca el ropero de la entrada secreta", "Something is moving in the house… find the wardrobe with the secret entrance");
+            // ---- HUD del hilo de arte (GameUI.Skin / EscapeUI.Skin) ----
+            A("(llevas {0})", "(carrying {0})");
+            A("Aire", "Air");
+            A("Aliento", "Breath");
+            A("Batería {0}%", "Battery {0}%");
+            A("CASA DE FEDE", "FEDE'S HOUSE");
+            A("Candado:", "Padlock:");
+            A("Cerrar", "Close");
+            A("Conteniendo…", "Holding…");
+            A("El ascensor pide un código: graba (R) para ver las cifras ocultas", "The elevator asks for a code: record (R) to see the hidden digits");
+            A("El payaso", "The clown");
+            A("Energía", "Power");
+            A("Manos", "Hands");
+            A("Mantén AGACHAR", "Hold CROUCH");
+            A("Mantén [Ctrl]", "Hold [Ctrl]");
+            A("Noche", "Night");
+            A("PISO", "FLOOR");
+            A("Puerta del búnker", "Bunker door");
+            A("Radio de la azotea", "Rooftop radio");
+            A("Reto del día", "Daily challenge");
+            A("Ruido", "Noise");
+            A("Toca la pantalla para salir", "Tap the screen to exit");
+            A("Toca para cerrar", "Tap to close");
+            A("Toca:", "Tap:");
+            A("Voltear: nota", "Flip: note");
+            A("[E] para salir", "[E] to exit");
+            A("agacharse", "crouch");
+            A("correr", "run");
+            A("grabar", "record");
+            A("linterna (apagada)", "flashlight (off)");
+            A("linterna", "flashlight");
+            A("pararse", "stand up");
+            A("usar", "use");
+            A("vacía", "empty");
+            A("¡Contén la respiración!", "Hold your breath!");
+            A("¡Lista!", "Ready!");
+            A("¡Mucho ruido!", "Too much noise!");
+            A("¡{0} TE VIO!", "{0} SAW YOU!");
+            A("¿Cómo salir de la casa?", "How do I get out?");
         }
     }
 }
