@@ -72,6 +72,7 @@ namespace Sotano6.AI
             _glow.intensity = 0f;
             _glow.shadows = LightShadows.None;
             _glow.renderMode = LightRenderMode.ForceVertex;
+            if (_modelEyes.Count > 0) _glow.range = 0.6f * _k;
         }
 
         void OnDestroy()
@@ -156,7 +157,9 @@ namespace Sotano6.AI
                 var ec = new Color(e, e * 0.97f, e * 0.92f, 1f);
                 foreach (var m in _modelEyes) m.SetColor("_BaseColor", ec);
             }
-            _glow.intensity = _level > 0.5f ? (_level - 0.5f) * 0.6f * blink : 0f;
+            // Con ojos del modelo, la luz casi no se nota: si no, al verte se aclaraba toda la cara y el cuerpo.
+            float glowMul = _modelEyes.Count > 0 ? 0.25f : 0.6f;
+            _glow.intensity = _level > 0.5f ? (_level - 0.5f) * glowMul * blink : 0f;
 
             // Posición: en la cara, siguiendo el hueso de la cabeza si lo hay.
             var fwd = transform.forward;
