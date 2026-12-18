@@ -116,6 +116,7 @@ namespace Sotano6.Escape
             var decor = new GameObject("Detalles de la casa real").transform;
             decor.SetParent(root, false);
             foreach (var room in area.Rooms.Values) Dress(area, room, layout, decor, rng, taken, items);
+            if (area.Id == HouseArea.Pools) Poolrooms(area, run, root, items);
             FinishLights(area, built);
             if (area.LowWalls > 0f) LowerWalls(root, area.LowWalls);
 

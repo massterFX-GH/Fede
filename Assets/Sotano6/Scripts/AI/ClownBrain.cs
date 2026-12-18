@@ -676,6 +676,23 @@ namespace Sotano6.AI
             float alignment = Mathf.Clamp01(Vector3.Dot(transform.forward, dir));
             float factor = Mathf.Lerp(profile.cornerSpeedFactor, 1f, alignment * alignment);
             transform.position += dir * (speed * factor * Time.deltaTime);
+            // En los cuartos de alberca el piso tiene albercas hundidas: el payaso baja al agua y vuelve a subir.
+            if (AreaId == Sotano6.Escape.HouseArea.Pools) FollowFloor();
+        }
+
+        void FollowFloor()
+        {
+            var p = transform.position;
+            var hits = Physics.RaycastAll(p + Vector3.up * 1.2f, Vector3.down, 3f, ~0, QueryTriggerInteraction.Ignore);
+            float best = float.NegativeInfinity;
+            foreach (var h in hits)
+            {
+                if (h.collider is CharacterController || h.collider.transform.IsChildOf(transform)) continue;
+                if (h.point.y > best) best = h.point.y;
+            }
+            if (float.IsNegativeInfinity(best)) return;
+            p.y = Mathf.MoveTowards(p.y, best, 2.5f * Time.deltaTime);
+            transform.position = p;
         }
 
         static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);

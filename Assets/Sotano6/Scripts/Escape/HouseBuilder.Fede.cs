@@ -402,7 +402,8 @@ namespace Sotano6.Escape
                     }
                     break;
                 case RoomType.Pool:
-                    Pool(rt, cells, mid);
+                    // Los cuartos de alberca de los backrooms se arman aparte (HouseBuilder.Pools.cs).
+                    if (area.Id != HouseArea.Pools) Pool(rt, cells, mid);
                     break;
                 case RoomType.Backrooms:
                     if (room.Name.Contains("infinito")) FakeDoors(area, room, l, rt, taken, rng);

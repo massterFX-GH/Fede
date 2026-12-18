@@ -477,27 +477,43 @@ namespace Sotano6.Escape
             // Este plano es solo el de respaldo: cada noche los backrooms se generan al azar (HouseMap.Run.cs).
             _areas[back.Id] = back;
 
-            // Cuartos de alberca: todo de mosaico blanco, agua verde turbia.
+            // Cuartos de alberca estilo "Poolrooms": azulejo blanco por todos lados, arcos, columnas, pisos
+            // encharcados y albercas hundidas de agua verdosa. Muy iluminado (HouseBuilder.Pools.cs).
             var pools = new HouseArea
             {
                 Id = Pools,
                 Name = "Cuartos de alberca",
                 ScenarioId = "piscinas",
-                Lamp = new Color(0.85f, 0.95f, 1f),
-                Ambient = new Color(0.08f, 0.09f, 0.09f),
-                Fog = new Color(0.04f, 0.05f, 0.05f),
-                FogDensity = 0.04f,
+                Lamp = new Color(0.92f, 1f, 0.98f),
+                Ambient = new Color(0.42f, 0.48f, 0.47f),
+                Fog = new Color(0.6f, 0.68f, 0.66f),
+                FogDensity = 0.018f,
                 NoItems = true,
                 LitChance = 1f,
                 Rows = new[]
                 {
-                    "PPPPP",
-                    "PPPPP",
-                    "PPPPP",
-                    "PPPPP",
+                    "TTTSSWW",
+                    "TTTSSWW",
+                    "CCAAAWW",
+                    "CCAAAPP",
+                    "CCAAAPP",
                 },
             }
-                .Room('P', "Alberca", RoomType.Pool)
+                .Room('A', "Alberca grande", RoomType.Pool)
+                .Room('C', "Pasillo encharcado", RoomType.Pool)
+                .Room('T', "Sala de columnas", RoomType.Pool)
+                .Room('S', "Cuarto del tragaluz", RoomType.Pool)
+                .Room('W', "Pasillo de azulejo", RoomType.Pool)
+                .Room('P', "Alberca de escalones", RoomType.Pool)
+                .Door('A', 'C', DoorKind.Arch)
+                .Door('A', 'T', DoorKind.Arch)
+                .Door('A', 'S', DoorKind.Arch)
+                .Door('A', 'W', DoorKind.Arch)
+                .Door('A', 'P', DoorKind.Arch)
+                .Door('C', 'T', DoorKind.Arch)
+                .Door('T', 'S', DoorKind.Arch)
+                .Door('S', 'W', DoorKind.Arch)
+                .Door('W', 'P', DoorKind.Arch)
                 .AddLink("salida_piscinas", 2, 0, Dir.S, Backrooms, "tobogan_azul", "Salir por la puerta EXIT", LinkStyle.ExitDoor);
             _areas[pools.Id] = pools;
         }
