@@ -28,6 +28,9 @@ namespace Sotano6.Core
         ChromaticAberration _chroma;
         ColorAdjustments _color;
         Bloom _bloom;
+        MotionBlur _motion;
+        int _qualitySeen = -1;
+        float _motionSeen = -1f;
         ParticleSystem _dust;
         string _tintFor;
         static bool Mobile => Application.isMobilePlatform;
@@ -73,9 +76,18 @@ namespace Sotano6.Core
             _color.contrast.Override(12f);
             _color.postExposure.Override(Mobile ? 1.1f : 0.9f); // los teléfonos se ven más oscuros
 
+            // Desenfoque de movimiento al girar la vista (pedido del usuario, 19 dic). Se regula en Opciones.
+            _motion = profile.Add<MotionBlur>(true);
+            _motion.mode.Override(MotionBlurMode.CameraOnly);
+            _motion.clamp.Override(0.04f);
+            _motion.intensity.Override(0f);
+            _motion.active = false;
+
             StartAtmos(profile);
             EnablePostOnCamera();
             CreateDust();
+            GameQuality.Apply(force: true);
+            ApplyQuality();
 
             _drone = gameObject.AddComponent<AudioSource>();
             _drone.clip = HorrorAudio.Get(HorrorAudio.Clip.Drone);
@@ -178,8 +190,37 @@ namespace Sotano6.Core
             }
         }
 
+        /// <summary>Prende o apaga efectos según la calidad elegida y el desenfoque de Opciones.</summary>
+        void ApplyQuality()
+        {
+            _qualitySeen = GameQuality.Version;
+            _motionSeen = GameOptions.MotionBlur;
+            if (_chroma != null) _chroma.active = GameQuality.Chromatic;
+            if (_bloom != null)
+            {
+                _bloom.highQualityFiltering.Override(GameQuality.BloomHighQuality);
+                _bloom.downscale.Override(GameQuality.BloomHighQuality ? BloomDownscaleMode.Half : BloomDownscaleMode.Quarter);
+            }
+            if (_motion != null)
+            {
+                _motion.active = _motionSeen > 0.01f;
+                _motion.quality.Override(GameQuality.MotionBlurQuality);
+                _motion.intensity.Override(_motionSeen * 0.7f);
+            }
+            if (_dust != null)
+            {
+                var main = _dust.main;
+                main.maxParticles = GameQuality.DustParticles;
+                var emission = _dust.emission;
+                emission.rateOverTime = GameQuality.DustRate;
+            }
+            GameQuality.ApplyToCamera(Camera.main);
+        }
+
         void Update()
         {
+            GameQuality.Apply();
+            if (_qualitySeen != GameQuality.Version || !Mathf.Approximately(_motionSeen, GameOptions.MotionBlur)) ApplyQuality();
             var gm = GameManager.Instance;
             if (gm != null && _color != null) ApplyScenarioLook(gm);
             // Brillo elegido en Opciones, sobre la exposición base.

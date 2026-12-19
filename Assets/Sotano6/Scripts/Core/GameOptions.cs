@@ -52,6 +52,32 @@ namespace Sotano6.Core
             }
         }
 
+        /// <summary>Calidad gráfica. Hasta que el jugador elige una, la recomendada para su equipo.</summary>
+        public static QualityLevel Quality
+        {
+            get
+            {
+                int v = PlayerPrefs.GetInt(P + "calidad", -1);
+                return v < 0 ? GameQuality.Recommended : (QualityLevel)Mathf.Clamp(v, 0, 3);
+            }
+            set { PlayerPrefs.SetInt(P + "calidad", (int)value); PlayerPrefs.Save(); GameQuality.Apply(); }
+        }
+
+        /// <summary>
+        /// Desenfoque de movimiento al girar la vista, de 0 (apagado) a 1. Por defecto va apagado en calidad Baja
+        /// y en teléfonos, y a la mitad en lo demás.
+        /// </summary>
+        public static float MotionBlur
+        {
+            get
+            {
+                float v = PlayerPrefs.GetFloat(P + "desenfoque", -1f);
+                if (v < 0f) return Application.isMobilePlatform || Quality == QualityLevel.Low ? 0f : 0.5f;
+                return Mathf.Clamp01(v);
+            }
+            set { PlayerPrefs.SetFloat(P + "desenfoque", Mathf.Clamp01(value)); PlayerPrefs.Save(); }
+        }
+
         /// <summary>Sube cada vez que se vuelven a prender los consejos: el tutorial los muestra otra vez.</summary>
         public static int TipsVersion => PlayerPrefs.GetInt(P + "consejos_ver", 0);
 

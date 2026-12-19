@@ -70,7 +70,7 @@ namespace Sotano6.Core
             if (_chroma != null)
             {
                 float extra = _spotted * 0.7f + (rec ? 0.35f : 0f);
-                _chroma.active = !Mobile || extra > 0.01f;
+                _chroma.active = GameQuality.Chromatic || extra > 0.01f;
                 _chroma.intensity.Override(Mathf.Clamp01(_chroma.intensity.value + extra));
             }
             if (_color != null && rec) _color.saturation.Override(-45f);
