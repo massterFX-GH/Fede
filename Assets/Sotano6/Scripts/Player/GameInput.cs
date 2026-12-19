@@ -60,6 +60,10 @@ namespace Sotano6.Player
         int _runFinger = -1;
         int _crouchFinger = -1;
         int _tapFinger = -1;
+        // Correr y agacharse se mantienen con el pulgar derecho, el mismo que gira la vista: si ese dedo se arrastra,
+        // también gira la cámara (sigues corriendo o agachado mientras no lo sueltes).
+        Vector2 _runOrigin, _crouchOrigin;
+        bool _runDrag, _crouchDrag;
         float _tapStart;
         Vector2 _tapOrigin;
         float _tapTravel;
@@ -187,8 +191,8 @@ namespace Sotano6.Player
                         consumed = true;
                         switch (b)
                         {
-                            case TouchButton.Run: _runFinger = id; break;
-                            case TouchButton.Crouch: crouch = true; _crouchFinger = id; break;
+                            case TouchButton.Run: _runFinger = id; _runOrigin = pos; _runDrag = false; break;
+                            case TouchButton.Crouch: crouch = true; _crouchFinger = id; _crouchOrigin = pos; _crouchDrag = false; break;
                             case TouchButton.Record: record = true; break;
                             case TouchButton.Interact: interact = true; break;
                             case TouchButton.Flashlight: flash = true; break;
@@ -248,12 +252,12 @@ namespace Sotano6.Player
                 else if (id == _runFinger)
                 {
                     runSeen = !ended;
-                    if (!ended) run = true;
+                    if (!ended) { run = true; look += ButtonDragLook(t, pos, _runOrigin, ref _runDrag); }
                 }
                 else if (id == _crouchFinger)
                 {
                     crouchSeen = !ended;
-                    if (!ended) crouchHeld = true;
+                    if (!ended) { crouchHeld = true; look += ButtonDragLook(t, pos, _crouchOrigin, ref _crouchDrag); }
                 }
             }
 
@@ -263,6 +267,14 @@ namespace Sotano6.Player
             if (!runSeen) _runFinger = -1;
             if (!crouchSeen) _crouchFinger = -1;
             JoystickActive = _moveFinger >= 0;
+        }
+
+        /// <summary>Giro de vista de un dedo que mantiene un botón: empieza al alejarse un poco (para que el temblor del
+        /// pulgar no mueva la cámara) y desde ahí sigue el dedo igual que la zona de vista.</summary>
+        Vector2 ButtonDragLook(ETouch t, Vector2 pos, Vector2 origin, ref bool dragging)
+        {
+            if (!dragging && (pos - origin).magnitude > Screen.height * 0.02f) dragging = true;
+            return dragging ? t.delta * touchLookSensitivity : Vector2.zero;
         }
 #endif
     }
