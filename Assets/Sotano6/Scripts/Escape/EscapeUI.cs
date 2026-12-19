@@ -47,7 +47,7 @@ namespace Sotano6.Escape
             return _instance;
         }
 
-        void Awake() { _instance = this; useGUILayout = false; } // sin GUILayout: se salta la pasada de Layout
+        void Awake() => _instance = this;
 
         void OnDestroy()
         {

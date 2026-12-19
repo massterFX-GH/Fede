@@ -33,7 +33,7 @@ namespace Sotano6.Escape
             if (FindAnyObjectByType<MenuBackdrop>() != null) return;
             var go = new GameObject("Sotano6_MenuBackdrop");
             DontDestroyOnLoad(go);
-            go.AddComponent<MenuBackdrop>().useGUILayout = false; // sin GUILayout: se salta la pasada de Layout
+            go.AddComponent<MenuBackdrop>();
         }
 
         static void Load()
