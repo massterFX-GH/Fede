@@ -119,9 +119,9 @@ namespace Sotano6.Escape
         {
             switch (Sotano6.AI.ClownProfile.Final(clownId))
             {
-                case "MiniMini": return "Mini Mini es GIGANTE y ATACA DE FRENTE: no se esconde a acecharte y ve en la oscuridad. A veces imita la voz de un amigo… no le hagas caso.";
-                case "Roxy": return "Roxy MUEVE COSAS SIN TOCARLAS: un portazo o algo que se cae cerca de ti quiere decir que anda en tu piso.";
-                default: return "Bufo SE MUEVE A SACUDIDAS: de pronto se frena y de pronto se lanza. No te confíes aunque se vea lejos.";
+                case "MiniMini": return "Mini Mini es GIGANTE y ATACA DE FRENTE: ve en la oscuridad y sus pisadas retumban aunque esté en otro piso. Casi no revisa escondites. A veces imita la voz de un amigo… no le hagas caso.";
+                case "Roxy": return "Roxy MUEVE COSAS SIN TOCARLAS: portazos y cosas que caen quieren decir que anda en tu piso, y se oye su cajita de música. Si te ve, te apaga la linterna. Deja cajitas en el piso: si suenan, ciérralas rápido.";
+                default: return "Bufo SE MUEVE A SACUDIDAS y lleva CASCABELES: se le oye venir, pero si dejan de sonar cerca, está quieto acechándote. Si te pierde hace una rabieta y busca más rápido. Deja cascabeles y juguetes con bocina en el piso.";
             }
         }
     }

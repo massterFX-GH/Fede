@@ -23,6 +23,8 @@ namespace Sotano6.Gameplay
         public float triggerRadius = 0.9f;
         [Tooltip("Centro de la zona que activa la trampa (la baldosa). Vacío = este objeto.")]
         public Transform triggerCenter;
+        [Tooltip("Sonido propio (vacío = el de siempre). Los juguetes de Bufo tocan la bocina.")]
+        public string sound;
 
         bool _sprung;
         float _playing;
@@ -74,7 +76,7 @@ namespace Sotano6.Gameplay
             _sprung = true;
             if (kind == Kind.Balloons)
             {
-                HorrorAudio.PlayOn(_src, HorrorAudio.Clip.Pop, 1f);
+                HorrorAudio.Play2D(HorrorAudio.Clip.Pop, 1f); // revienta junto al jugador: fuerte y en los dos oidos
                 NoiseSystem.Emit(transform.position, 16f, this);
                 GameUI.Toast(Loc.T("¡POP! Agáchate para pasar bajo los globos"));
                 Captions.Show("Globo reventado", transform.position);
@@ -90,7 +92,7 @@ namespace Sotano6.Gameplay
             }
             else if (kind == Kind.Toy)
             {
-                HorrorAudio.PlayOn(_src, "sfx_trampa", 1f);
+                HorrorAudio.PlayOn(_src, string.IsNullOrEmpty(sound) ? "sfx_trampa" : sound, 1f);
                 NoiseSystem.Emit(transform.position, 14f, this);
                 GameUI.Toast(Loc.T("¡Pisaste un juguete chillón! Fíjate dónde pisas"));
                 Captions.Show("Juguete chillón", transform.position);

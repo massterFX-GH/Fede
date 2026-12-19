@@ -61,6 +61,7 @@ namespace Sotano6.AI
             _feet.loop = true;
             _vocalTimer = Random.Range(10f, 25f);
             InitStalk();
+            InitPersonality();
         }
 
         void OnEnable() => NoiseSystem.OnNoise += HandleNoise;
@@ -137,7 +138,7 @@ namespace Sotano6.AI
             {
                 case State.Patrol: TickPatrol(); break;
                 case State.Suspicious: if (FollowPath(profile.investigateSpeed)) StartSearch(_target); break;
-                case State.Search: TickSearch(); break;
+                case State.Search: if (!Raging) TickSearch(); break;
                 case State.Chase: TickChase(sees); break;
                 case State.GoToHiding: TickSpot(alwaysCatch: true); break;
                 case State.CheckLocker: TickSpot(alwaysCatch: false); break;
@@ -148,6 +149,7 @@ namespace Sotano6.AI
             }
 
             TickRule();
+            TickPersonality();
             TickFootsteps();
             UpdateHeadLook(sees);
             TickErratic();
@@ -457,10 +459,16 @@ namespace Sotano6.AI
                     if (Current == State.Patrol && _ruleTimer <= 0f)
                     {
                         _ruleTimer = Random.Range(25f, 40f);
-                        var who = new[] { "Ian", "Óscar", "Boom", "Iván" }[Random.Range(0, 4)];
+                        // Imita a un amigo del Club que no eres tú, y te llama por tu nombre.
+                        var run = GameManager.Instance != null ? GameManager.Instance.Escape : null;
+                        var me = run != null ? run.Character : null;
+                        var all = Sotano6.Escape.Characters.All;
+                        var friend = all[Random.Range(0, all.Length)];
+                        if (me != null && friend.Id == me.Id) friend = all[(System.Array.IndexOf(all, friend) + 1) % all.Length];
                         HorrorAudio.PlayOn(_voice, HorrorAudio.Clip.Mimic, 1f);
                         Caption("Una voz te llama", 30f, 3f);
-                        GameUI.Toast($"«¡Fede! ¡Por acá!»  …suena como {who}");
+                        if (!ElsewhereInHouse && Vector3.Distance(transform.position, _player.transform.position) < 30f)
+                            GameUI.Toast(Loc.F("«¡{0}! ¡Por acá!»  …suena como {1}", me != null ? me.Name : "Fede", friend.Name));
                         SetState(State.Ambush);
                     }
                     break;
@@ -580,7 +588,7 @@ namespace Sotano6.AI
 
         void Catch()
         {
-            Haptics.Pulse(0f);
+            Haptics.Pulse(0f, 450);
             var to = Flat(_player.transform.position - transform.position);
             if (to.sqrMagnitude > 0.0001f)
             {
@@ -725,7 +733,7 @@ namespace Sotano6.AI
             transform.rotation = Quaternion.RotateTowards(transform.rotation, targetRot, profile.turnSpeed * Time.deltaTime);
             float alignment = Mathf.Clamp01(Vector3.Dot(transform.forward, dir));
             float factor = Mathf.Lerp(profile.cornerSpeedFactor, 1f, alignment * alignment);
-            transform.position += dir * (speed * factor * ErraticSpeedMul() * Time.deltaTime);
+            transform.position += dir * (speed * factor * ErraticSpeedMul() * RageSpeedMul * Time.deltaTime);
             // En los cuartos de alberca el piso tiene albercas hundidas: el payaso baja al agua y vuelve a subir.
             if (AreaId == Sotano6.Escape.HouseArea.Pools) FollowFloor();
         }

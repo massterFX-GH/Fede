@@ -107,19 +107,30 @@ namespace Sotano6.Core
     public enum Language { Spanish = 0, English = 1 }
 
     /// <summary>
-    /// Vibración en el celular: cuando el payaso está cerca y cuando te atrapa. En PC no hace nada.
+    /// Vibración en el celular: payaso cerca, cuando te ve, pisadas de Mini Mini, sustos y cuando te atrapa.
+    /// En la app de Android/iOS usa la vibración del sistema; en la web, navigator.vibrate (Android; Safari de
+    /// iPhone no lo permite). En PC no hace nada.
     /// </summary>
     [AutoStaticsCleanup]
     public static partial class Haptics
     {
         static float _next;
 
-        public static void Pulse(float minGap = 0.8f)
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern void Sotano6Vibrate(int ms);
+#endif
+
+        public static void Pulse(float minGap = 0.8f) => Pulse(minGap, 140);
+
+        /// <summary>Una vibración de <paramref name="ms"/> milisegundos (en la web; en la app el sistema decide la duración).</summary>
+        public static void Pulse(float minGap, int ms)
         {
             if (!GameOptions.Vibration || Time.unscaledTime < _next) return;
             _next = Time.unscaledTime + minGap;
 #if UNITY_ANDROID || UNITY_IOS
             Handheld.Vibrate();
+#elif UNITY_WEBGL && !UNITY_EDITOR
+            if (Application.isMobilePlatform) Sotano6Vibrate(Mathf.Clamp(ms, 10, 1000));
 #endif
         }
 

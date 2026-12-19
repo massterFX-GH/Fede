@@ -108,6 +108,25 @@ namespace Sotano6.Core
               "Bufo MOVES IN JERKS: suddenly he stops, suddenly he lunges. Don't relax even if he looks far away.");
             A("Roxy MUEVE COSAS SIN TOCARLAS: un portazo o algo que se cae cerca de ti quiere decir que anda en tu piso.",
               "Roxy MOVES THINGS WITHOUT TOUCHING THEM: a slammed door or something falling near you means she's on your floor.");
+            A("Mini Mini es GIGANTE y ATACA DE FRENTE: ve en la oscuridad y sus pisadas retumban aunque esté en otro piso. Casi no revisa escondites. A veces imita la voz de un amigo… no le hagas caso.",
+              "Mini Mini is a GIANT who ATTACKS HEAD-ON: he sees in the dark and his footsteps rumble even from another floor. He rarely checks hiding spots. Sometimes he imitates a friend's voice… ignore it.");
+            A("Roxy MUEVE COSAS SIN TOCARLAS: portazos y cosas que caen quieren decir que anda en tu piso, y se oye su cajita de música. Si te ve, te apaga la linterna. Deja cajitas en el piso: si suenan, ciérralas rápido.",
+              "Roxy MOVES THINGS WITHOUT TOUCHING THEM: slammed doors and falling things mean she's on your floor, and you can hear her music box. If she sees you, she kills your flashlight. She leaves music boxes on the floor: if one plays, close it fast.");
+            A("Bufo SE MUEVE A SACUDIDAS y lleva CASCABELES: se le oye venir, pero si dejan de sonar cerca, está quieto acechándote. Si te pierde hace una rabieta y busca más rápido. Deja cascabeles y juguetes con bocina en el piso.",
+              "Bufo MOVES IN JERKS and wears JINGLE BELLS: you hear him coming, but if they go quiet nearby, he's standing still stalking you. If he loses you he throws a tantrum and searches faster. He leaves bells and honking toys on the floor.");
+            A("Bufo hace una rabieta", "Bufo throws a tantrum");
+            A("Pisadas pesadas arriba", "Heavy footsteps upstairs");
+            A("Pisadas pesadas abajo", "Heavy footsteps downstairs");
+            A("Una cajita de música", "A music box");
+            A("Roxy te encontró", "Roxy found you");
+            A("¡Mini Mini te vio!", "Mini Mini saw you!");
+            A("Un susurro detrás de ti", "A whisper behind you");
+            A("Pasos en el piso de arriba", "Footsteps on the floor above");
+            A("Pasos en el piso de abajo", "Footsteps on the floor below");
+            A("Alguien sacude una perilla", "Someone rattles a doorknob");
+            A("Cascabeles a lo lejos", "Jingle bells in the distance");
+            A("Roxy te apagó la linterna", "Roxy killed your flashlight");
+            A("«¡{0}! ¡Por acá!»  …suena como {1}", "\"{0}! Over here!\"  …it sounds like {1}");
             A("Beta PONE TRAMPAS de globos por la casa: si revientas uno, te escucha. En la oscuridad le cuesta verte.",
               "Beta SETS balloon TRAPS around the house: if you pop one, he hears you. He has trouble seeing you in the dark.");
             A("Algo aparece y desaparece por los pasillos", "Something appears and disappears in the hallways");

@@ -9,7 +9,9 @@ namespace Sotano6.Core
 {
     /// <summary>
     /// Trampas que dejan los payasos mientras patrullan (modo escape): globos (agáchate), cascabeles en el piso
-    /// (pasa agachado) y juguetes chillones (rodéalos). Si suenan, el payaso te oye.
+    /// (pasa agachado), juguetes chillones (rodéalos) y cajitas de música (ciérralas). Si suenan, el payaso te oye.
+    /// Cada payaso deja las suyas (19 dic): Bufo cascabeles y juguetes con bocina, Mini Mini globos altos
+    /// (los cuelga a su altura) y Roxy cajitas de música y juguetes.
     /// </summary>
     public partial class GameManager
     {
@@ -60,7 +62,23 @@ namespace Sotano6.Core
                 if (other != null && Vector3.Distance(other.transform.position, pos) < 3f) return;
 
             float r = Random.value;
-            NoiseTrap trap = r < 0.34f ? FloorBuilder.BuildBalloonTrap(pos, root) : r < 0.67f ? BuildBells(pos, root) : BuildToy(pos, root);
+            NoiseTrap trap;
+            switch (ClownProfile.Final(c.profile != null ? c.profile.id : ""))
+            {
+                case "Bufo":
+                    if (r < 0.55f) trap = BuildBells(pos, root);
+                    else { trap = BuildToy(pos, root); trap.sound = "sfx_bocina_payaso"; }
+                    break;
+                case "MiniMini":
+                    trap = r < 0.75f ? FloorBuilder.BuildBalloonTrap(pos, root) : BuildBells(pos, root);
+                    break;
+                case "Roxy":
+                    trap = r < 0.6f ? BuildRoxyMusicBox(pos, root) : BuildToy(pos, root);
+                    break;
+                default:
+                    trap = r < 0.34f ? FloorBuilder.BuildBalloonTrap(pos, root) : r < 0.67f ? BuildBells(pos, root) : BuildToy(pos, root);
+                    break;
+            }
             _escapeTraps.Add(trap);
             _escapeTraps.RemoveAll(x => x == null);
             if (_escapeTraps.Count > MaxTraps)
@@ -88,6 +106,32 @@ namespace Sotano6.Core
             trap.kind = NoiseTrap.Kind.Bells;
             trap.visual = visual.gameObject;
             trap.triggerRadius = 0.85f;
+            return trap;
+        }
+
+        /// <summary>
+        /// Cajita de música de Roxy en el piso: si pasas junto a ella (aunque vayas agachado) empieza a sonar y
+        /// sigue hasta que la cierras. Roxy la oye.
+        /// </summary>
+        static NoiseTrap BuildRoxyMusicBox(Vector3 pos, Transform root)
+        {
+            var go = new GameObject("Trampa cajita de música");
+            go.transform.SetParent(root, false);
+            go.transform.position = pos;
+            go.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+            var wood = Placeholder.Mat("trap_mbox", new Color(0.55f, 0.18f, 0.3f), smoothness: 0.55f);
+            var gold = Placeholder.Mat("trap_bell", new Color(0.95f, 0.75f, 0.25f), smoothness: 0.85f);
+            var pink = Placeholder.Mat("trap_dancer", new Color(0.95f, 0.75f, 0.82f), smoothness: 0.5f);
+            var box = Placeholder.Box("Caja", go.transform, new Vector3(0f, 0.09f, 0f), new Vector3(0.3f, 0.18f, 0.22f), wood);
+            Placeholder.Box("Tapa", box.transform, new Vector3(0f, 0.55f, -0.5f), new Vector3(1.02f, 0.08f, 1.02f), wood, collider: false)
+                .transform.localRotation = Quaternion.Euler(-70f, 0f, 0f);
+            Placeholder.Shape(PrimitiveType.Cylinder, "Manivela", box.transform, new Vector3(0.55f, 0f, 0f), new Vector3(0.05f, 0.25f, 0.05f), gold)
+                .transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            Placeholder.Shape(PrimitiveType.Capsule, "Bailarina", box.transform, new Vector3(0f, 0.85f, 0f), new Vector3(0.12f, 0.35f, 0.12f), pink);
+            // En la raíz (el collider de la caja la encuentra con GetComponentInParent): así se borra completa.
+            var trap = go.AddComponent<NoiseTrap>();
+            trap.kind = NoiseTrap.Kind.MusicBox;
+            trap.triggerRadius = 1.1f;
             return trap;
         }
 

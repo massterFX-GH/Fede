@@ -86,7 +86,16 @@ namespace Sotano6.Escape
 
             // Aparato de la noche.
             var st = new StationState();
-            switch (rng.Next(3))
+            // Cada payaso trae su aparato (19 dic: acertijos propios). El número al azar se sigue sacando para que
+            // el resto de la casa (y el reto del día) salga igual que antes.
+            int pick = rng.Next(3);
+            switch (AI.ClownProfile.Final(run.ClownId))
+            {
+                case "MiniMini": pick = 0; break; // fusibles: con luz o sin luz, él te ve igual
+                case "Roxy": pick = 1; break;     // su reloj-cajita de música
+                case "Bufo": pick = 2; break;     // su caja sorpresa con narices rojas
+            }
+            switch (pick)
             {
                 case 0:
                     st.Name = "Caja de fusibles"; st.PartName = "Fusible"; st.PartsName = "fusibles";

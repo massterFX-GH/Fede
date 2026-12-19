@@ -165,8 +165,7 @@ namespace Sotano6.AI
 
             if (Time.time - _lastSpotted > 6f)
             {
-                HorrorAudio.Play2D("sfx_bocina_payaso", 0.9f);
-                Caption("¡Bocina! Te vio", 40f, 3f);
+                PersonalSpottedSound();
                 if (HorrorAudio.File("sfx_payaso_risa_cerca") != null) HorrorAudio.PlayOn(_voice, "sfx_payaso_risa_cerca", 1f);
                 else HorrorAudio.PlayOn(_voice, HorrorAudio.Clip.Laugh, 1f);
                 var gm = GameManager.Instance;
