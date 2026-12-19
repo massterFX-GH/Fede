@@ -28,6 +28,9 @@ namespace Sotano6.Core
         bool _escapeSawBackrooms;
         bool _escapeBusy;
         bool _escapeTitlePending;
+        /// <summary>Te alejaste de donde despertaste sin leer la nota: el tiempo ya corre (ver EscapeTimeStopped).</summary>
+        bool _escapeClockForced;
+        Vector3 _escapeWakePos;
         /// <summary>Escaleras, escotillas y túnel de verdad entre las zonas de la casa.</summary>
         GameObject _houseLinks;
         SecurityCams _securityCams;
@@ -51,7 +54,7 @@ namespace Sotano6.Core
         /// El tiempo está detenido: desde que empieza la noche hasta que terminas de leer la nota por primera vez.
         /// Los payasos no se mueven ni te pueden atrapar. Las siguientes lecturas ya no lo detienen.
         /// </summary>
-        public bool EscapeTimeStopped => EscapeActive && _escapeRun != null && (!_escapeRun.IntroRead || EscapeUI.FirstNoteOpen || _escapeCutscene);
+        public bool EscapeTimeStopped => EscapeActive && _escapeRun != null && ((!_escapeRun.IntroRead && !_escapeClockForced) || EscapeUI.FirstNoteOpen || _escapeCutscene);
 
         /// <summary>Cuarto donde está el jugador ahora.</summary>
         public string EscapeRoomName
@@ -134,6 +137,9 @@ namespace Sotano6.Core
             EscapeBuildHouse();
             EscapeEnterArea(area, FloorBuilder.CellCenter(cell) + Vector3.up * 0.05f, wakeYaw);
             EscapePlaceWakeScreen(area, cell, wakeYaw);
+            _escapeClockForced = false;
+            _escapeCutscene = false;
+            _escapeWakePos = _player.transform.position;
             EscapeSpawnClowns(rng, area);
             // Mira casi al frente: la nota flota enfrente, a media altura.
             _player.SetPitch(6f);
@@ -723,6 +729,18 @@ namespace Sotano6.Core
             }
             if (State != GameState.Playing) return;
             // Con el tiempo detenido (antes de leer la nota) el reloj de la noche no corre.
+            // 19 dic (iPhone: "los payasos están parados aunque me vean"): si te vas del lugar donde despertaste sin
+            // leer la nota, el tiempo empieza a correr; si no, los payasos se quedaban quietos toda la noche.
+            if (!_escapeRun.IntroRead && !_escapeClockForced && _player != null && !EscapeUI.Blocking)
+            {
+                var moved = _player.transform.position - _escapeWakePos;
+                moved.y = 0f;
+                if (moved.magnitude > 5f || Mathf.Abs(_player.transform.position.y - _escapeWakePos.y) > 2f)
+                {
+                    _escapeClockForced = true;
+                    GameUI.Toast(Loc.T("El tiempo empezó a correr. La nota sigue donde despertaste"));
+                }
+            }
             if (EscapeTimeStopped) _escapeRun.StartTime += Time.deltaTime;
             else if (_escapeTitlePending && _escapeRun.IntroRead)
             {

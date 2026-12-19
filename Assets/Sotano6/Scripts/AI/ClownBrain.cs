@@ -183,6 +183,9 @@ namespace Sotano6.AI
         {
             if (Current == s) return;
             if (s != State.Chase) _fastChase = false;
+            // 19 dic (iPhone: "los payasos están parados aunque me vean"): la pausa de mirarte es solo la primera vez.
+            // Si te vuelve a ver poco después de haberte visto, ya no se queda quieto: va rápido por ti.
+            else if (profile != null && profile.stareTime > 0f && Time.time - _lastEncounter < RecentEncounter) _fastChase = true;
             Current = s;
             _stateTimer = 0f;
             _repathTimer = 0f;
@@ -318,7 +321,7 @@ namespace Sotano6.AI
         void TickChase(bool sees)
         {
             _stateTimer += Time.deltaTime;
-            if (sees) _stateTimer = 0f;
+            if (sees) { _stateTimer = 0f; _lastEncounter = Time.time; }
 
             if (_stateTimer > profile.loseSightTime)
             {
@@ -365,8 +368,18 @@ namespace Sotano6.AI
                 PathTo(aim);
                 _repathTimer = 0.4f;
             }
-            FollowPath(speed);
+            // Llegó a donde te vio por última vez y ya no te ve: no se queda ahí parado (antes esperaba
+            // loseSightTime, 3 s, quieto): sigue buscando hacia donde cree que fuiste.
+            if (FollowPath(speed) && !sees && _stateTimer > 0.3f)
+            {
+                var predicted = _lastKnown + Vector3.ClampMagnitude(_playerVel, 6f) * profile.predictionSeconds;
+                StartSearch(_layout.InBounds(Cell(predicted)) ? predicted : _lastKnown);
+            }
         }
+
+        /// <summary>Segundos en los que, si te vuelve a ver, ya no se detiene a mirarte (ver SetState).</summary>
+        const float RecentEncounter = 15f;
+        float _lastEncounter = -999f;
 
         /// <summary>Vio al jugador meterse en el escondite: va a sacarlo.</summary>
         public void GoCheckHidingSpot(HidingSpot spot)

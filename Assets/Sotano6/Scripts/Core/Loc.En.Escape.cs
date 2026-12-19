@@ -127,6 +127,7 @@ namespace Sotano6.Core
             A("Toca para empezar", "Tap to start");
             A("Presiona E, Enter o haz clic para empezar", "Press E, Enter or click to start");
             A("Lee la nota que flota enfrente de ti", "Read the note floating in front of you");
+            A("El tiempo empezó a correr. La nota sigue donde despertaste", "Time is running. The note is still where you woke up");
             A("SALIDAS ABIERTAS", "OPEN EXITS");
             A("Puerta principal", "Front door");
             A("Candado: abierto", "Padlock: open");
