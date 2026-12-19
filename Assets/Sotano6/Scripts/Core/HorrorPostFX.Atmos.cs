@@ -155,7 +155,7 @@ namespace Sotano6.Core
             {
                 _lightsRefresh = Time.time + 3f;
                 _lights.Clear();
-                foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+                foreach (var l in FindObjectsByType<Light>())
                     if (l.type != LightType.Directional && l != gm.Player.Flashlight) _lights.Add(l);
             }
             if (Time.time < _flickerTick) return;

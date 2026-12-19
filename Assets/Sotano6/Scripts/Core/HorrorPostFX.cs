@@ -39,6 +39,7 @@ namespace Sotano6.Core
 
         void Start()
         {
+            useGUILayout = false; // OnGUI (VHS) no usa GUILayout
             var go = new GameObject("Sotano6_PostFX");
             go.transform.SetParent(transform, false);
             _volume = go.AddComponent<Volume>();

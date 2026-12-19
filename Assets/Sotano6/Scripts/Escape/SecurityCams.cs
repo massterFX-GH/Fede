@@ -348,6 +348,7 @@ namespace Sotano6.Escape
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Color.black;
             cam.enabled = false;
+            GameQuality.UseLightRenderer(cam); // la imagen chiquita no necesita SSAO: se ahorra una pasada de la escena
             var ir = new GameObject("Infrarrojo").AddComponent<Light>();
             ir.transform.SetParent(go.transform, false);
             ir.type = LightType.Point;

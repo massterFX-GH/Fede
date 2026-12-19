@@ -30,10 +30,10 @@ namespace Sotano6.Escape
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
         {
-            if (FindFirstObjectByType<MenuBackdrop>() != null) return;
+            if (FindAnyObjectByType<MenuBackdrop>() != null) return;
             var go = new GameObject("Sotano6_MenuBackdrop");
             DontDestroyOnLoad(go);
-            go.AddComponent<MenuBackdrop>();
+            go.AddComponent<MenuBackdrop>().useGUILayout = false; // sin GUILayout: se salta la pasada de Layout
         }
 
         static void Load()
@@ -79,14 +79,17 @@ namespace Sotano6.Escape
         {
             if (_phrase < 0) Shuffle();
             string text = Loc.T(Phrases[_phrase]);
-            var st = new GUIStyle(GUI.skin.label) { fontSize = fontSize, fontStyle = FontStyle.BoldAndItalic, alignment = TextAnchor.MiddleCenter, wordWrap = true };
+            // Estilo guardado (texto blanco) y el color en GUI.color, que lo multiplica: mismo resultado sin crear un estilo por cuadro.
+            var st = Sotano6.UI.StyleCache.Get(GUI.skin.label, size: fontSize, font: FontStyle.BoldAndItalic, align: TextAnchor.MiddleCenter, wrap: true, color: Color.white);
             var m = GUI.matrix;
+            var oc = GUI.color;
             GUIUtility.RotateAroundPivot(-4f, area.center);
             // Pintura corrida: la misma frase un poco desplazada y más tenue.
-            st.normal.textColor = new Color(0.45f, 0.02f, 0.02f, alpha * 0.55f);
+            GUI.color = oc * new Color(0.45f, 0.02f, 0.02f, alpha * 0.55f);
             GUI.Label(new Rect(area.x + 3, area.y + 4, area.width, area.height), text, st);
-            st.normal.textColor = new Color(0.78f, 0.06f, 0.05f, alpha);
+            GUI.color = oc * new Color(0.78f, 0.06f, 0.05f, alpha);
             GUI.Label(area, text, st);
+            GUI.color = oc;
             GUI.matrix = m;
         }
 

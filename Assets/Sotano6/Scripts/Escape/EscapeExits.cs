@@ -38,7 +38,8 @@ namespace Sotano6.Escape
     public static class EscapeExits
     {
         public const string Front = "principal";
-        public static string[] AllIds => new[] { Front, "cochera", "bunker", "azotea" };
+        static readonly string[] _allIds = { Front, "cochera", "bunker", "azotea" };
+        public static string[] AllIds => _allIds;
 
         static ExitState Make(string id)
         {
@@ -219,7 +220,13 @@ namespace Sotano6.Escape
             }
         }
 
-        public static bool EndingFound(string id) => PlayerPrefs.GetInt(EndingKey + id, 0) == 1;
+        static readonly Dictionary<string, string> _endingKeys = new Dictionary<string, string>();
+        static string EndingPref(string id)
+        {
+            if (!_endingKeys.TryGetValue(id, out var k)) { k = EndingKey + id; _endingKeys[id] = k; }
+            return k;
+        }
+        public static bool EndingFound(string id) => PlayerPrefs.GetInt(EndingPref(id), 0) == 1;
 
         public static int EndingsFound
         {
@@ -260,10 +267,14 @@ namespace Sotano6.Escape
             return record;
         }
 
+        static int _clockSec = -1;
+        static string _clockStr;
         public static string Clock(float seconds)
         {
             int s = Mathf.Max(0, Mathf.RoundToInt(seconds));
-            return $"{s / 60}:{s % 60:00}";
+            if (s == _clockSec && _clockStr != null) return _clockStr;
+            _clockSec = s;
+            return _clockStr = $"{s / 60}:{s % 60:00}";
         }
     }
 

@@ -83,7 +83,7 @@ namespace Sotano6.Core
             camGo.transform.position = from + (at - from).normalized * 1.5f;
             var planesB = GeometryUtility.CalculateFrustumPlanes(cam);
             camGo.transform.position = from;
-            foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            foreach (var r in FindObjectsByType<Renderer>())
             {
                 if (r == null || !r.enabled || r.transform.IsChildOf(ladderRoot)) continue;
                 var b = r.bounds;
@@ -123,7 +123,6 @@ namespace Sotano6.Core
             var gameUi = FindAnyObjectByType<GameUI>();
             bool uiWasOn = gameUi != null && gameUi.enabled;
             if (gameUi != null) gameUi.enabled = false;
-
             float t = 0f;
             bool dropped = false;
             while (t < 3.6f)

@@ -614,6 +614,9 @@ namespace Sotano6.AI
         /// ¿Hay una pared (o cualquier cosa sólida) entre el payaso y el jugador? Así no te atrapa a través de la
         /// pared de un cuarto vecino (pasaba en los backrooms: te atrapaba sin que se viera).
         /// </summary>
+        // Búfer compartido para los rayos (RaycastAll creaba un arreglo nuevo en cada consulta).
+        static readonly RaycastHit[] _rayHits = new RaycastHit[64];
+
         bool WallBetweenPlayer()
         {
             var from = transform.position + Vector3.up * 1.0f;
@@ -621,9 +624,10 @@ namespace Sotano6.AI
             var dir = to - from;
             float dist = dir.magnitude;
             if (dist < 0.05f) return false;
-            var hits = Physics.RaycastAll(from, dir / dist, dist, ~0, QueryTriggerInteraction.Ignore);
-            foreach (var h in hits)
+            int n = Physics.RaycastNonAlloc(from, dir / dist, _rayHits, dist, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
             {
+                var h = _rayHits[i];
                 if (h.collider == null) continue;
                 if (h.collider.transform.IsChildOf(transform)) continue;
                 if (h.collider.GetComponentInParent<PlayerController>() == _player) continue;
@@ -729,10 +733,11 @@ namespace Sotano6.AI
         void FollowFloor()
         {
             var p = transform.position;
-            var hits = Physics.RaycastAll(p + Vector3.up * 1.2f, Vector3.down, 3f, ~0, QueryTriggerInteraction.Ignore);
+            int n = Physics.RaycastNonAlloc(p + Vector3.up * 1.2f, Vector3.down, _rayHits, 3f, ~0, QueryTriggerInteraction.Ignore);
             float best = float.NegativeInfinity;
-            foreach (var h in hits)
+            for (int i = 0; i < n; i++)
             {
+                var h = _rayHits[i];
                 if (h.collider is CharacterController || h.collider.transform.IsChildOf(transform)) continue;
                 if (h.point.y > best) best = h.point.y;
             }

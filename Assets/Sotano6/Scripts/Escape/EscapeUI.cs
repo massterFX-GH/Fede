@@ -19,7 +19,6 @@ namespace Sotano6.Escape
         bool _selecting;
         int _selected;
         GUIStyle _title, _big, _label, _small, _wrap, _button, _cardName;
-        float _scale = -1f;
 
         const float RefHeight = 720f;
 
@@ -48,7 +47,7 @@ namespace Sotano6.Escape
             return _instance;
         }
 
-        void Awake() => _instance = this;
+        void Awake() { _instance = this; useGUILayout = false; } // sin GUILayout: se salta la pasada de Layout
 
         void OnDestroy()
         {
@@ -148,7 +147,8 @@ namespace Sotano6.Escape
                     overlay = DrawPanel(w, h);
                 }
             }
-            if (!gm.EscapeActive && _panel != Panel.None && !_selecting) _panel = Panel.None;
+            if (_menuPanel && !_selecting && !gm.EscapeActive) { if (gm.State == GameManager.GameState.Menu) overlay = DrawMenuPanel(w, h); else _menuPanel = false; }
+            if (!gm.EscapeActive && _panel != Panel.None && !_selecting && !_menuPanel) _panel = Panel.None;
 
             // Lo que hay debajo (el menú principal) no recibe clics mientras se ve esta pantalla.
             var e = Event.current;
@@ -163,7 +163,7 @@ namespace Sotano6.Escape
         {
             Fill(new Rect(0, 0, w, h), new Color(0.02f, 0.01f, 0.02f, 1f));
             GUI.Label(new Rect(0, 20, w, 70), Loc.T("ESCAPA DE LA CASA DE FEDE"), _title);
-            GUI.Label(new Rect(0, 84, w, 30), Loc.T("Elige quién despierta y la dificultad. Cada partida cambian las salidas abiertas, los acertijos y el payaso."), new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter });
+            GUI.Label(new Rect(0, 84, w, 30), Loc.T("Elige quién despierta y la dificultad. Cada partida cambian las salidas abiertas, los acertijos y el payaso."), Sotano6.UI.StyleCache.Get(_small, align: TextAnchor.MiddleCenter));
 
             var all = Characters.All;
             float cw = Mathf.Min(360f, (w - 80f) / 3f), ch = 216f;
@@ -177,9 +177,9 @@ namespace Sotano6.Escape
 
             // Dificultad: multiplica todo (payasos, noches, batería, cansancio, sustos).
             float dy = y0 + 2 * (ch + 10f) + 2f;
-            GUI.Label(new Rect(x0, dy + 4, 120, 30), Loc.T("Dificultad:"), new GUIStyle(_small) { fontStyle = FontStyle.Bold });
+            GUI.Label(new Rect(x0, dy + 4, 120, 30), Loc.T("Dificultad:"), Sotano6.UI.StyleCache.Get(_small, font: FontStyle.Bold));
             var cur = EscapeDifficulty.Current;
-            var diffStyle = new GUIStyle(_button) { fontSize = 18 };
+            var diffStyle = Sotano6.UI.StyleCache.Get(_button, size: 18);
             for (int d = 0; d < 3; d++)
             {
                 var dd = (Difficulty)d;
@@ -192,7 +192,7 @@ namespace Sotano6.Escape
             _selNarrow = w / 2f - 350f < 230f;
             _selRow = new Rect(x0 + 520, dy, Mathf.Max(200f, w - x0 - 540), 32);
             if (!_selNarrow)
-                GUI.Label(new Rect(x0 + 520, dy + 4, w - x0 - 540, 30), EscapeDifficulty.Blurb(cur), new GUIStyle(_small) { fontSize = 15 });
+                GUI.Label(new Rect(x0 + 520, dy + 4, w - x0 - 540, 30), EscapeDifficulty.Blurb(cur), Sotano6.UI.StyleCache.Get(_small, size: 15));
 
             var chosen = all[_selected];
             bool unlocked = Characters.Unlocked(chosen);
@@ -211,9 +211,9 @@ namespace Sotano6.Escape
             GUI.enabled = _panel == Panel.None;
             float todayBest = EscapeExits.DailyBest(EscapeExits.TodayKey);
             GUI.Label(new Rect(w / 2 - 20, h - 30, 400, 24), todayBest > 0f ? Loc.F("Tu mejor tiempo de hoy: {0}", EscapeExits.Clock(todayBest)) : Loc.T("La misma casa para todos hoy"),
-                new GUIStyle(_small) { fontSize = 14 });
+                Sotano6.UI.StyleCache.Get(_small, size: 14));
             GUI.Label(new Rect(w / 2 - 350, h - 30, 330, 24), Loc.F("Escapes: {0} · Finales: {1}/{2}", Characters.Escapes, EscapeExits.EndingsFound, EscapeExits.AllIds.Length) +
-                (EscapeExits.BestTime > 0f ? Loc.F(" · Récord: {0}", EscapeExits.Clock(EscapeExits.BestTime)) : ""), new GUIStyle(_small) { fontSize = 14 });
+                (EscapeExits.BestTime > 0f ? Loc.F(" · Récord: {0}", EscapeExits.Clock(EscapeExits.BestTime)) : ""), Sotano6.UI.StyleCache.Get(_small, size: 14));
             if (GUI.Button(new Rect(w / 2 + 210, h - 104, 140, 70), Loc.T("Volver"), _button))
             {
                 _selecting = false;
@@ -241,14 +241,14 @@ namespace Sotano6.Escape
                 for (int k = 0; k < 5; k++)
                     Fill(new Rect(r.x + 124 + k * 26, y + 4, 22, 12), k < values[i] ? new Color(1f, 0.75f, 0.2f) : new Color(1f, 1f, 1f, 0.12f));
             }
-            GUI.Label(new Rect(r.x + 14, r.y + 144, r.width - 28, 22), Loc.T(c.PerkName), new GUIStyle(_small) { fontStyle = FontStyle.Bold });
+            GUI.Label(new Rect(r.x + 14, r.y + 144, r.width - 28, 22), Loc.T(c.PerkName), Sotano6.UI.StyleCache.Get(_small, font: FontStyle.Bold));
             GUI.Label(new Rect(r.x + 14, r.y + 164, r.width - 28, 50), Loc.T(c.PerkText), _wrap);
 
             if (!unlocked)
             {
                 Fill(r, new Color(0f, 0f, 0f, 0.6f));
                 string need = c.UnlockEscapes == 1 ? Loc.T("Escapa 1 vez para desbloquear") : Loc.F("Escapa {0} veces para desbloquear", c.UnlockEscapes);
-                GUI.Label(new Rect(r.x, r.y + r.height / 2 - 20, r.width, 40), need, new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold });
+                GUI.Label(new Rect(r.x, r.y + r.height / 2 - 20, r.width, 40), need, Sotano6.UI.StyleCache.Get(_small, align: TextAnchor.MiddleCenter, font: FontStyle.Bold));
             }
         }
 
@@ -272,7 +272,7 @@ namespace Sotano6.Escape
             foreach (var it in run.Items)
                 if (it.Held && !it.Used) held += (held.Length > 0 ? " · " : "") + Loc.T(it.Name);
             string slots = run.Character.Slots > 1 ? $" ({run.HeldCount}/{run.Character.Slots})" : "";
-            GUI.Label(new Rect(w - 520, h - 92, 500, 28), held.Length > 0 ? Loc.F("Llevas{0}: {1}", slots, held) : Loc.F("Manos vacías{0}", slots), new GUIStyle(_small) { alignment = TextAnchor.MiddleRight });
+            GUI.Label(new Rect(w - 520, h - 92, 500, 28), held.Length > 0 ? Loc.F("Llevas{0}: {1}", slots, held) : Loc.F("Manos vacías{0}", slots), Sotano6.UI.StyleCache.Get(_small, align: TextAnchor.MiddleRight));
 
             // Fede recuerda dónde soltó las cosas.
             if (knows)
@@ -292,9 +292,12 @@ namespace Sotano6.Escape
             if (run.Character.Perk == Perk.Intuition && gm.EscapeClownDistance < 15f)
             {
                 float a = 0.5f + 0.4f * Mathf.Sin(Time.time * 6f);
-                var st = new GUIStyle(_label) { alignment = TextAnchor.MiddleCenter };
-                st.normal.textColor = new Color(1f, 0.3f, 0.3f, a);
+                // La transparencia va en GUI.color (multiplica el color del texto): así el estilo se reusa.
+                var st = Sotano6.UI.StyleCache.Get(_label, align: TextAnchor.MiddleCenter, color: new Color(1f, 0.3f, 0.3f));
+                var oc = GUI.color;
+                GUI.color = new Color(oc.r, oc.g, oc.b, oc.a * a);
                 GUI.Label(new Rect(0, h * 0.24f, w, 34), Loc.T("Lo sientes cerca…"), st);
+                GUI.color = oc;
             }
         }
 
@@ -306,7 +309,7 @@ namespace Sotano6.Escape
                 Fill(new Rect(0, 0, w, h), new Color(0f, 0f, 0f, 0.55f));
                 GUI.Label(new Rect(0, h * 0.62f, w, 50), Loc.F("{0} te atrapó", gm.CaughtBy), _big);
                 string left = run.Lives <= 0 ? Loc.T("Se acabaron las noches") : Loc.F("Ahora empieza la noche {0} de {1}", run.NightNumber, run.MaxLives);
-                GUI.Label(new Rect(0, h * 0.62f + 52, w, 34), left, new GUIStyle(_label) { alignment = TextAnchor.MiddleCenter });
+                GUI.Label(new Rect(0, h * 0.62f + 52, w, 34), left, Sotano6.UI.StyleCache.Get(_label, align: TextAnchor.MiddleCenter));
                 return false;
             }
 
@@ -315,35 +318,35 @@ namespace Sotano6.Escape
             {
                 var exit = run.Exit(run.ExitUsed);
                 GUI.Label(new Rect(0, h * 0.08f, w, 80), Loc.T("¡ESCAPASTE!"), _title);
-                var center = new GUIStyle(_label) { alignment = TextAnchor.MiddleCenter };
+                var center = Sotano6.UI.StyleCache.Get(_label, align: TextAnchor.MiddleCenter);
                 GUI.Label(new Rect(0, h * 0.08f + 70, w, 34), exit != null ? Loc.T(exit.EndingTitle) : "", center);
-                GUI.Label(new Rect(w * 0.2f, h * 0.08f + 106, w * 0.6f, 60), exit != null ? Loc.T(exit.EndingText) : "", new GUIStyle(_wrap) { fontSize = 17, alignment = TextAnchor.UpperCenter });
+                GUI.Label(new Rect(w * 0.2f, h * 0.08f + 106, w * 0.6f, 60), exit != null ? Loc.T(exit.EndingText) : "", Sotano6.UI.StyleCache.Get(_wrap, size: 17, align: TextAnchor.UpperCenter));
                 float t = run.EndTime - run.StartTime;
                 string stats = $"{Loc.T(run.Character.Name)} · {EscapeDifficulty.Name(run.Difficulty)} · {EscapeExits.Clock(t)} · " + Loc.F("noche {0} de {1}", run.NightNumber, run.MaxLives) +
                                (run.Catches == 0 ? Loc.T(" · ¡sin que te atrapara!") : run.Catches == 1 ? Loc.T(" · te atrapó 1 vez") : Loc.F(" · te atrapó {0} veces", run.Catches));
                 if (run.NewRecord) stats += run.Daily ? Loc.T(" · ¡RÉCORD DEL DÍA!") : Loc.T(" · ¡NUEVO RÉCORD!");
                 GUI.Label(new Rect(0, h * 0.08f + 168, w, 30), stats, center);
                 string endings = Loc.F("Finales descubiertos: {0} de {1}", EscapeExits.EndingsFound, EscapeExits.AllIds.Length) + (run.NewEnding ? Loc.T("  (¡nuevo!)") : "");
-                GUI.Label(new Rect(0, h * 0.08f + 200, w, 30), endings, new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter });
+                GUI.Label(new Rect(0, h * 0.08f + 200, w, 30), endings, Sotano6.UI.StyleCache.Get(_small, align: TextAnchor.MiddleCenter));
                 foreach (var c in Characters.All)
                     if (c.UnlockEscapes > 0 && c.UnlockEscapes == Characters.Escapes)
                         GUI.Label(new Rect(0, h * 0.08f + 228, w, 34), Loc.F("¡Desbloqueaste a {0}!", Loc.T(c.Name)), center);
                 if (Characters.Escapes == 1)
-                    GUI.Label(new Rect(0, h * 0.08f + 258, w, 30), Loc.T("¡Desbloqueaste el modo extra: Sótano infinito!"), new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter });
+                    GUI.Label(new Rect(0, h * 0.08f + 258, w, 30), Loc.T("¡Desbloqueaste el modo extra: Sótano infinito!"), Sotano6.UI.StyleCache.Get(_small, align: TextAnchor.MiddleCenter));
             }
             else
             {
                 GUI.Label(new Rect(0, h * 0.18f, w, 80), Loc.T("NO ESCAPASTE"), _title);
-                GUI.Label(new Rect(0, h * 0.18f + 80, w, 34), Loc.F("{0} te atrapó las {1} noches", gm.CaughtBy, run.MaxLives), new GUIStyle(_label) { alignment = TextAnchor.MiddleCenter });
+                GUI.Label(new Rect(0, h * 0.18f + 80, w, 34), Loc.F("{0} te atrapó las {1} noches", gm.CaughtBy, run.MaxLives), Sotano6.UI.StyleCache.Get(_label, align: TextAnchor.MiddleCenter));
                 int placed = 0, needed = 0;
                 foreach (var e in run.Exits) if (e.Open && !e.Front) { placed += e.Placed.Count; needed += e.Needs.Count; }
                 GUI.Label(new Rect(0, h * 0.18f + 116, w, 30),
                     $"{Loc.T(run.Character.Name)} · {EscapeDifficulty.Name(run.Difficulty)} · " + Loc.F("aguantaste {0}", EscapeExits.Clock(run.EndTime - run.StartTime)) + (needed > 0 ? Loc.F(" · piezas puestas: {0} de {1}", placed, needed) : ""),
-                    new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter });
+                    Sotano6.UI.StyleCache.Get(_small, align: TextAnchor.MiddleCenter));
             }
             // Al ganar, debajo de los avisos de desbloqueo (antes se encimaba con "¡Desbloqueaste a …!").
             float tipY = run.Won ? h * 0.08f + 292 : h * 0.18f + 160;
-            GUI.Label(new Rect(0, tipY, w, 30), Loc.T("Cada partida cambian las salidas abiertas, los acertijos y el payaso. Hay 4 finales distintos."), new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter });
+            GUI.Label(new Rect(0, tipY, w, 30), Loc.T("Cada partida cambian las salidas abiertas, los acertijos y el payaso. Hay 4 finales distintos."), Sotano6.UI.StyleCache.Get(_small, align: TextAnchor.MiddleCenter));
 
             float bx = w / 2 - 140, by = h * 0.55f;
             if (GUI.Button(new Rect(bx, by, 280, 64), run.Daily ? Loc.T("Repetir el reto") : Loc.T("Jugar otra vez"), _button)) gm.StartEscape(run.Character, run.Daily);

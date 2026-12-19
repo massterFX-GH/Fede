@@ -50,7 +50,7 @@ namespace Sotano6.Core
         public int RunSeed { get; private set; }
         public string CaughtBy { get; private set; }
         public PlayerController Player => _player;
-        public IReadOnlyList<ClownBrain> Clowns => _clowns;
+        public List<ClownBrain> Clowns => _clowns; // lista (no interfaz) para que foreach no cree basura cada cuadro; no la modifiques desde fuera
         public BuiltFloor Floor => _floor;
         public ScenarioDefinition Scenario => _floor != null ? _floor.Scenario : null;
         public PowerGrid Power { get; private set; }

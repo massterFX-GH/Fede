@@ -21,6 +21,7 @@ namespace Sotano6.Core
         static float _baseShadowDistance;
         static int _baseLights;
         static int _baseMsaa;
+        static int _baseCascades, _baseMainShadowRes, _baseAddShadowRes;
         static int _applied = -1;
 
         /// <summary>Sube cada vez que se aplica una calidad: quien dependa de ella vuelve a leerla.</summary>
@@ -77,7 +78,9 @@ namespace Sotano6.Core
 
             // Materiales: resolución de texturas y filtrado.
             QualitySettings.globalTextureMipmapLimit = q == QualityLevel.Low ? 1 : 0;
-            QualitySettings.anisotropicFiltering = q == QualityLevel.Low ? AnisotropicFiltering.Disable : AnisotropicFiltering.Enable;
+            // Alta y Ultra: filtrado anisótropo forzado en todo (pisos y paredes nítidos al verlos de lado; casi gratis en PC).
+            QualitySettings.anisotropicFiltering = q == QualityLevel.Low ? AnisotropicFiltering.Disable
+                                                 : q == QualityLevel.Medium ? AnisotropicFiltering.Enable : AnisotropicFiltering.ForceEnable;
             QualitySettings.skinWeights = q == QualityLevel.Low ? SkinWeights.TwoBones : SkinWeights.FourBones;
             QualitySettings.lodBias = q == QualityLevel.Low ? 0.7f : q == QualityLevel.Medium ? 1f : 1.5f;
             QualitySettings.realtimeReflectionProbes = q >= QualityLevel.High;
@@ -97,6 +100,14 @@ namespace Sotano6.Core
                                                : _baseLights;
                 // MSAA x4 solo en Ultra y fuera del teléfono; en lo demás, lo que traiga el proyecto.
                 asset.msaaSampleCount = q == QualityLevel.Ultra && !Application.isMobilePlatform ? Mathf.Max(_baseMsaa, 4) : _baseMsaa;
+                // Sombras (la de la linterna es la que más se ve): mapa más chico y menos cascadas en Baja/Media,
+                // el doble de resolución en Ultra. Nunca más de lo que trae el asset salvo en Ultra.
+                asset.shadowCascadeCount = q == QualityLevel.Low ? 1 : q == QualityLevel.Medium ? Mathf.Min(_baseCascades, 2) : _baseCascades;
+                asset.mainLightShadowmapResolution = q == QualityLevel.Low ? Mathf.Min(_baseMainShadowRes, 1024) : _baseMainShadowRes;
+                asset.additionalLightsShadowmapResolution = q == QualityLevel.Low ? Mathf.Min(_baseAddShadowRes, 512)
+                                                          : q == QualityLevel.Medium ? Mathf.Min(_baseAddShadowRes, 1024)
+                                                          : q == QualityLevel.High ? _baseAddShadowRes
+                                                          : Application.isMobilePlatform ? _baseAddShadowRes : Mathf.Max(_baseAddShadowRes, 4096);
             }
             ApplyToCamera(Camera.main);
             Debug.Log($"[Sotano6] Calidad: {q} (escala {(asset != null ? asset.renderScale : 1f):0.00}, texturas {(q == QualityLevel.Low ? "1/2" : "completas")}).");
@@ -113,6 +124,37 @@ namespace Sotano6.Core
                               : q == QualityLevel.Medium ? AntialiasingMode.FastApproximateAntialiasing
                               : AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             data.antialiasingQuality = q == QualityLevel.Ultra ? AntialiasingQuality.High : AntialiasingQuality.Medium;
+            // Baja y Media dibujan con el renderer ligero (sin oclusión ambiental SSAO, que vuelve a dibujar toda la
+            // escena para sacar profundidad y normales). Alta y Ultra usan el completo.
+            int wanted = q <= QualityLevel.Medium && HasLightRenderer ? LightRendererIndex : -1;
+            if (wanted != _cameraRenderer || cam != _rendererCam)
+            {
+                data.SetRenderer(wanted);
+                _cameraRenderer = wanted;
+                _rendererCam = cam;
+            }
+        }
+
+        // Índice del renderer ligero (PC_Renderer_Ligero) en la lista del asset de URP. -1 = el de siempre.
+        const int LightRendererIndex = 1;
+        static int _cameraRenderer = int.MinValue;
+        static Camera _rendererCam;
+
+        static bool HasLightRenderer
+        {
+            get
+            {
+                var a = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+                return a != null && a.rendererDataList.Length > LightRendererIndex && a.rendererDataList[LightRendererIndex] != null;
+            }
+        }
+
+        /// <summary>Cámaras secundarias (pantallas de vigilancia): siempre con el renderer ligero si existe.</summary>
+        public static void UseLightRenderer(Camera cam)
+        {
+            if (cam == null || !HasLightRenderer) return;
+            var data = cam.GetUniversalAdditionalCameraData();
+            if (data != null) data.SetRenderer(LightRendererIndex);
         }
 
         static void KeepFrameRate()
@@ -136,6 +178,9 @@ namespace Sotano6.Core
                 _baseShadowDistance = current.shadowDistance;
                 _baseLights = current.maxAdditionalLightsCount;
                 _baseMsaa = Mathf.Max(1, current.msaaSampleCount);
+                _baseCascades = current.shadowCascadeCount;
+                _baseMainShadowRes = current.mainLightShadowmapResolution;
+                _baseAddShadowRes = current.additionalLightsShadowmapResolution;
             }
 #if UNITY_EDITOR
             _asset = Object.Instantiate(current);

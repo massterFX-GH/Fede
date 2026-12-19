@@ -12,6 +12,14 @@ namespace Sotano6.Core
     {
         const string P = "sotano6_op_";
 
+        // Calidad, desenfoque e idioma se leen en cada cuadro (Loc.T, el post): se guardan aquí tras la primera lectura.
+        const int Unread = int.MinValue;
+        static int _quality = Unread, _language = Unread;
+        static float _blur = float.NaN;
+
+        /// <summary>Olvida lo recordado y vuelve a leer las opciones guardadas (si alguien escribió PlayerPrefs directo).</summary>
+        public static void Reload() { _quality = Unread; _language = Unread; _blur = float.NaN; }
+
         public static float Sensitivity
         {
             get => Mathf.Clamp(PlayerPrefs.GetFloat(P + "sens", 1f), 0.25f, 2.5f);
@@ -57,10 +65,10 @@ namespace Sotano6.Core
         {
             get
             {
-                int v = PlayerPrefs.GetInt(P + "calidad", -1);
-                return v < 0 ? GameQuality.Recommended : (QualityLevel)Mathf.Clamp(v, 0, 3);
+                if (_quality == Unread) _quality = PlayerPrefs.GetInt(P + "calidad", -1);
+                return _quality < 0 ? GameQuality.Recommended : (QualityLevel)Mathf.Clamp(_quality, 0, 3);
             }
-            set { PlayerPrefs.SetInt(P + "calidad", (int)value); PlayerPrefs.Save(); GameQuality.Apply(); }
+            set { _quality = (int)value; PlayerPrefs.SetInt(P + "calidad", (int)value); PlayerPrefs.Save(); GameQuality.Apply(); }
         }
 
         /// <summary>
@@ -71,11 +79,12 @@ namespace Sotano6.Core
         {
             get
             {
-                float v = PlayerPrefs.GetFloat(P + "desenfoque", -1f);
+                if (float.IsNaN(_blur)) _blur = PlayerPrefs.GetFloat(P + "desenfoque", -1f);
+                float v = _blur;
                 if (v < 0f) return Application.isMobilePlatform || Quality == QualityLevel.Low ? 0f : 0.5f;
                 return Mathf.Clamp01(v);
             }
-            set { PlayerPrefs.SetFloat(P + "desenfoque", Mathf.Clamp01(value)); PlayerPrefs.Save(); }
+            set { _blur = Mathf.Clamp01(value); PlayerPrefs.SetFloat(P + "desenfoque", _blur); PlayerPrefs.Save(); }
         }
 
         /// <summary>Sube cada vez que se vuelven a prender los consejos: el tutorial los muestra otra vez.</summary>
@@ -86,11 +95,12 @@ namespace Sotano6.Core
         {
             get
             {
-                int v = PlayerPrefs.GetInt(P + "idioma", -1);
+                if (_language == Unread) _language = PlayerPrefs.GetInt(P + "idioma", -1);
+                int v = _language;
                 if (v < 0) return Application.systemLanguage == SystemLanguage.English ? Language.English : Language.Spanish;
                 return v == 1 ? Language.English : Language.Spanish;
             }
-            set { PlayerPrefs.SetInt(P + "idioma", (int)value); PlayerPrefs.Save(); }
+            set { _language = (int)value; PlayerPrefs.SetInt(P + "idioma", (int)value); PlayerPrefs.Save(); }
         }
     }
 

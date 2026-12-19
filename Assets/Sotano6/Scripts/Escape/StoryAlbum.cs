@@ -78,7 +78,13 @@ namespace Sotano6.Escape
                 "El pasillo de la planta baja. Las luces parpadean. Alguien corre hacia la puerta principal… y la cinta se corta."),
         };
 
-        public static bool Found(string id) => PlayerPrefs.GetInt(Key + id, 0) == 1;
+        static readonly Dictionary<string, string> _keys = new Dictionary<string, string>();
+        static string Pref(string id)
+        {
+            if (!_keys.TryGetValue(id, out var k)) { k = Key + id; _keys[id] = k; }
+            return k;
+        }
+        public static bool Found(string id) => PlayerPrefs.GetInt(Pref(id), 0) == 1;
 
         public static int FoundCount
         {

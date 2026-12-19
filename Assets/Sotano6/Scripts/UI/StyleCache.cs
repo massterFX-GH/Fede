@@ -72,5 +72,15 @@ namespace Sotano6.UI
             _cache[key] = st;
             return st;
         }
+
+        static GUIContent _content;
+
+        /// <summary>Un GUIContent reusado para medir textos (CalcSize, CalcHeight) sin crear uno nuevo cada vez.</summary>
+        public static GUIContent Content(string text)
+        {
+            _content ??= new GUIContent();
+            _content.text = text;
+            return _content;
+        }
     }
 }

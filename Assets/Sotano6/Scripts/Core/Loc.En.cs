@@ -20,6 +20,13 @@ namespace Sotano6.Core
             A("Subtítulos de sonidos (risas, pasos, portazos…)", "Sound subtitles (laughs, footsteps, slams…)");
             A("Vibración en el celular cuando el payaso está cerca", "Phone vibration when the clown is near");
             A("Idioma", "Language");
+            A("Calidad gráfica", "Graphics quality");
+            A("Baja", "Low");
+            A("Media", "Medium");
+            A("Alta", "High");
+            A("Ultra", "Ultra");
+            A("Desenfoque de movimiento", "Motion blur");
+            A("Apagado", "Off");
             A("Álbum {0}/{1}", "Album {0}/{1}");
             A("ÁLBUM DE LA CASA", "HOUSE ALBUM");
             A("Pistas encontradas: {0} de {1}. Cada noche aparecen algunas nuevas en la casa.", "Clues found: {0} of {1}. New ones appear in the house every night.");

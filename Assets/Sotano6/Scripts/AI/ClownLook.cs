@@ -85,7 +85,7 @@ namespace Sotano6.AI
                     m.SetTexture("_EmissionMap", emission);
                     m.SetColor("_EmissionColor", Color.white * 1.5f);
                     m.EnableKeyword("_EMISSION");
-                    m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                    m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
                 }
             }
             else if (key.ToLowerInvariant().Contains("emissive"))
