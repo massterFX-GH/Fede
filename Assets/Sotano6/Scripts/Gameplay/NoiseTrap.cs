@@ -74,7 +74,7 @@ namespace Sotano6.Gameplay
             _sprung = true;
             if (kind == Kind.Balloons)
             {
-                HorrorAudio.PlayOn(_src, HorrorAudio.Clip.Pop, 1f);
+                HorrorAudio.Play2D(HorrorAudio.Clip.Pop, 1f); // revienta junto al jugador: fuerte y en los dos oidos
                 NoiseSystem.Emit(transform.position, 16f, this);
                 GameUI.Toast(Loc.T("¡POP! Agáchate para pasar bajo los globos"));
                 Captions.Show("Globo reventado", transform.position);
